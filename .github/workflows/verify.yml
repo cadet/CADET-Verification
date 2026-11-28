@@ -1,22 +1,79 @@
 name: Verify CADET-Core
 
+# Dispatch only. The mode input selects what is run:
+#
+#   verify        The CADET-Verification test suite, as before.
+#   benchmark-dg  Performance benchmark of the DG unit operations, comparing the
+#                 Eigen sparse LU against the block elimination of the particle states.
+#   benchmark-fv  Performance benchmark of the FV discretization, comparing the
+#                 dedicated arrow head unit operations against the generalized ones,
+#                 the latter both with the Eigen sparse LU and the block elimination.
+#
+# The benchmark modes build every CADET-Core ref of cadet_core_refs once and measure
+# all of them, with every compared solver, inside one job per setting. Compute time
+# does not compare across runners, so a figure must never be split over jobs; that is
+# why several commits are measured together rather than dispatched one after another,
+# and why the jobs split by setting instead.
+#
+# Everything that moves is an input: both repositories are checked out at refs given
+# here and the settings of the benchmark are read from the benchmark script, so this
+# workflow does not have to be changed, and merged again, to run a different commit,
+# setting or solver.
+#
+# The benchmark does not push its results. Each job uploads its convergence jsons,
+# figures and metadata as an artifact; merge them and push locally.
+
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "What to run"
+        required: true
+        type: choice
+        default: "verify"
+        options:
+          - verify
+          - benchmark-dg
+          - benchmark-fv
       docker_image:
-        description: "Docker image to use"
+        description: "Docker image to use (verify only)"
         required: true
         default: "ghcr.io/cadet/cadet-suite:master"
       pytest_args:
-        description: "Pytest CLI args"
+        description: "Pytest CLI args (verify only)"
         required: false
         default: ""
+      cadet_core_refs:
+        description: "Benchmark: CADET-Core refs, comma separated, label=ref to name one"
+        required: false
+        default: "master"
+      verification_branch:
+        description: "Benchmark: CADET-Verification branch holding the benchmark"
+        required: false
+        default: "main"
+      benchmark_settings:
+        description: "Benchmark: settings, comma separated, empty for all"
+        required: false
+        default: ""
+      benchmark_variants:
+        description: "Benchmark: solver variants, comma separated, empty for all"
+        required: false
+        default: ""
+      n_reruns:
+        description: "Benchmark: simulation repetitions, fastest is kept"
+        required: false
+        default: "3"
+      small_test:
+        description: "Benchmark: reduced refinement, for testing the workflow only"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
 
 jobs:
   verify:
+    if: ${{ github.event.inputs.mode == 'verify' }}
     runs-on: ubuntu-latest
     env:
       DOCKER_IMAGE: ${{ github.event.inputs.docker_image }}
@@ -78,3 +135,264 @@ jobs:
               rdm check
               rdm push
             "
+
+  prepare:
+    if: ${{ startsWith(github.event.inputs.mode, 'benchmark') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      builds: ${{ steps.collect.outputs.builds }}
+      settings: ${{ steps.collect.outputs.settings }}
+
+    steps:
+      - name: Check out CADET-Verification
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.verification_branch }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CADET-Verification
+        run: pip install .
+
+      - name: Collect the builds and settings of the benchmark
+        id: collect
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          REFS: ${{ github.event.inputs.cadet_core_refs }}
+          SELECTED: ${{ github.event.inputs.benchmark_settings }}
+          VARIANTS: ${{ github.event.inputs.benchmark_variants }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import importlib.util
+          import json
+          import os
+          import re
+          import sys
+
+          sys.path.insert(0, ".")
+          spec = importlib.util.spec_from_file_location(
+              "benchmark_linear_solver", "scripts/benchmark_linear_solver.py")
+          benchmark = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(benchmark)
+
+          method = os.environ["MODE"].split("-")[-1]
+
+          # A ref is given as label=ref, or as a bare ref whose label is then the ref
+          # with the characters an artifact name may not carry replaced
+          builds = []
+          for entry in os.environ.get("REFS", "").split(","):
+              entry = entry.strip()
+              if not entry:
+                  continue
+              label, _, ref = entry.partition("=")
+              if not ref:
+                  label, ref = re.sub(r"[^A-Za-z0-9._-]", "-", label), label
+              builds.append({"label": label.strip(), "ref": ref.strip()})
+
+          if not builds:
+              raise SystemExit("cadet_core_refs is empty")
+
+          labels = [build["label"] for build in builds]
+          if len(set(labels)) != len(labels):
+              raise SystemExit("Build labels must be unique, got " + ", ".join(labels))
+
+          available = benchmark.setting_names(method)
+          selected = [name.strip()
+                      for name in os.environ.get("SELECTED", "").split(",")
+                      if name.strip()]
+
+          unknown = [name for name in selected if name not in available]
+          if unknown:
+              raise SystemExit("Unknown settings: " + ", ".join(unknown)
+                               + "\navailable: " + ", ".join(available))
+
+          # Fails here rather than after the builds
+          benchmark.select_variants(method, os.environ.get("VARIANTS", ""))
+
+          print("builds=" + json.dumps(builds))
+          print("settings=" + json.dumps(selected or available))
+          PY
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: true
+      matrix:
+        build: ${{ fromJSON(needs.prepare.outputs.builds) }}
+
+    defaults:
+      run:
+        shell: bash -l {0}
+
+    env:
+      SRC_DIR: ${{ github.workspace }}/core
+      BUILD_DIR: ${{ github.workspace }}/build
+      INSTALL_PREFIX: ${{ github.workspace }}/install
+
+    steps:
+      - name: Check out CADET-Core
+        uses: actions/checkout@v6
+        with:
+          repository: cadet/CADET-Core
+          ref: ${{ matrix.build.ref }}
+          submodules: true
+          path: core
+
+      - name: Install GCC-14
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-14 g++-14
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 60
+          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-14 60
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get install -y \
+            build-essential \
+            libhdf5-dev \
+            liblapack-dev \
+            libblas-dev \
+            libtbb-dev \
+            libsuperlu-dev
+
+      - name: Build Eigen
+        run: |
+          git clone https://gitlab.com/libeigen/eigen.git
+          cd eigen
+          git checkout --detach origin/5.0
+          cmake -S . -B build \
+            -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
+            -DEIGEN_BUILD_BLAS=OFF \
+            -DEIGEN_BUILD_LAPACK=OFF \
+            -DBUILD_TESTING=OFF
+          cmake --install build
+
+      - name: Build and install CADET-Core
+        run: |
+          cmake -E make_directory "${BUILD_DIR}"
+          cmake -E make_directory "${INSTALL_PREFIX}"
+          cd "${BUILD_DIR}"
+          cmake \
+            -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DEIGEN3_DIR="${INSTALL_PREFIX}/eigen" \
+            "${SRC_DIR}" \
+            -DENABLE_TESTS=OFF \
+            -DNUM_MAX_AD_DIRS=161
+          make install -j$(nproc)
+
+      - name: Pack the installation
+        run: |
+          export LD_LIBRARY_PATH=${INSTALL_PREFIX}/lib:$LD_LIBRARY_PATH
+          ${INSTALL_PREFIX}/bin/cadet-cli --version
+          echo "${{ matrix.build.ref }} $(git -C "${SRC_DIR}" rev-parse HEAD)" \
+            > "${INSTALL_PREFIX}/BENCHMARK_REF"
+          # An artifact does not preserve the executable bit, so the tree is tarred
+          tar czf "${{ github.workspace }}/cadet-${{ matrix.build.label }}.tar.gz" \
+            -C "${INSTALL_PREFIX}" .
+
+      - name: Upload the installation
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadet-build-${{ matrix.build.label }}
+          path: cadet-${{ matrix.build.label }}.tar.gz
+          retention-days: 3
+
+  benchmark:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    strategy:
+      fail-fast: false
+      matrix:
+        setting: ${{ fromJSON(needs.prepare.outputs.settings) }}
+
+    defaults:
+      run:
+        shell: bash -l {0}
+
+    steps:
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libhdf5-dev liblapack-dev libblas-dev \
+            libtbb-dev libsuperlu-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check out CADET-Verification
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.verification_branch }}
+          path: verification
+
+      - name: Install CADET-Verification
+        run: |
+          cd verification
+          pip install .
+
+      - name: Download the installations
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cadet-build-*
+          path: artifacts
+
+      - name: Unpack the installations
+        id: builds
+        run: |
+          mkdir -p builds
+          for archive in artifacts/*/cadet-*.tar.gz; do
+            label=$(basename "$archive" .tar.gz)
+            label=${label#cadet-}
+            mkdir -p "builds/${label}"
+            tar xzf "$archive" -C "builds/${label}"
+            echo "${label}: $(cat "builds/${label}/BENCHMARK_REF")"
+          done
+          paths=$(for dir in builds/*/; do
+            label=$(basename "$dir")
+            printf '%s=%s/%s,' "$label" "$PWD" "${dir%/}"
+          done | sed 's/,$//')
+          echo "paths=${paths}" >> $GITHUB_OUTPUT
+          echo "first=$(ls -d builds/*/ | head -1)" >> $GITHUB_OUTPUT
+
+      - name: Run benchmark
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+        run: |
+          # Any installation on the PATH serves to write the simulation files, the
+          # measured ones are selected per series through --cadet-paths
+          export PATH="$PWD/${{ steps.builds.outputs.first }}bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/${{ steps.builds.outputs.first }}lib:$LD_LIBRARY_PATH"
+          cd verification
+          pytest -s scripts/benchmark_linear_solver.py \
+            --benchmark-method=${MODE#benchmark-} \
+            --benchmark-settings=${{ matrix.setting }} \
+            --benchmark-variants="${{ github.event.inputs.benchmark_variants }}" \
+            --cadet-paths="${{ steps.builds.outputs.paths }}" \
+            --n-reruns=${{ github.event.inputs.n_reruns }} \
+            --small-test=${{ github.event.inputs.small_test }} \
+            --rdm-debug-mode=true \
+            --rdm-push=false \
+            --branch-name=${{ github.event.inputs.verification_branch }} \
+            --commit-message="Linear solver benchmark, ${MODE#benchmark-}, ${{ matrix.setting }}, GitHub runner"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ github.event.inputs.mode }}-${{ matrix.setting }}
+          path: |
+            verification/output/benchmark_linear_solver/**/*.json
+            verification/output/benchmark_linear_solver/**/*.png
+          if-no-files-found: warn
