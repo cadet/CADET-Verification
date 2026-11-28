@@ -156,7 +156,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install CADET-Verification
-        run: pip install .
+        # The cadet extra carries CADET-Python and CADET-RDM, which the benchmark
+        # script imports. They are not plain dependencies because the verification
+        # itself runs in an image that already provides them.
+        run: pip install ".[cadet]"
 
       - name: Collect the builds and settings of the benchmark
         id: collect
@@ -338,9 +341,11 @@ jobs:
           path: verification
 
       - name: Install CADET-Verification
+        # CADET-Python and CADET-RDM only. The cadet extra would also install a
+        # CADET-Core of its own, and the measured binaries are the ones built here.
         run: |
           cd verification
-          pip install .
+          pip install . "cadet-python>=1.3" "cadet-rdm>=1.1.2"
 
       - name: Download the installations
         uses: actions/download-artifact@v4
