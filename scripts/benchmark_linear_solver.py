@@ -55,9 +55,11 @@ reference_data_path = str(
 
 # %% Compared series
 #
-# The new solver is called BLOCK_JACOBIAN in ColumnModel1D and BANDED_JACOBIAN in the
-# LRM without pores, and which of the two a setting lands in depends on its particle
-# type, so both keys are written and each unit operation reads the one it knows.
+# LINEAR_SOLVER picks the solver of the generalized unit operations. Band stores and
+# factorizes the Jacobian as a band matrix, eliminating the particle states into a banded
+# Schur complement where particles are present, and is the default. Any other value names
+# a global sparse Eigen solver. Both variants write the field, so neither relies on that
+# default and both keep measuring the same thing if it ever changes.
 #
 # FV_ARROW_HEAD_OPTIMIZATION selects the unit operation itself: left on, a FV setting
 # is computed by the dedicated arrow head FV unit operations, switched off it is
@@ -65,15 +67,14 @@ reference_data_path = str(
 # a particle without film transfer).
 
 DG_VARIANTS = {
-    'eigenLU': {},
-    'blockElim': {'BLOCK_JACOBIAN': 1, 'BANDED_JACOBIAN': 1},
+    'eigenLU': {'LINEAR_SOLVER': 'SparseLU'},
+    'blockElim': {'LINEAR_SOLVER': 'Band'},
 }
 
 FV_VARIANTS = {
     'arrowHeadFV': {'FV_ARROW_HEAD_OPTIMIZATION': 1},
-    'eigenLU': {'FV_ARROW_HEAD_OPTIMIZATION': 0},
-    'blockElim': {'FV_ARROW_HEAD_OPTIMIZATION': 0,
-                  'BLOCK_JACOBIAN': 1, 'BANDED_JACOBIAN': 1},
+    'eigenLU': {'FV_ARROW_HEAD_OPTIMIZATION': 0, 'LINEAR_SOLVER': 'SparseLU'},
+    'blockElim': {'FV_ARROW_HEAD_OPTIMIZATION': 0, 'LINEAR_SOLVER': 'Band'},
 }
 
 
