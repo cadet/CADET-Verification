@@ -1,7 +1,7 @@
 """
 
-This script trains GPR surrogates on more or less sparse (and polluted) Langmuir data,
-runs a CADET simulation with GPR binding, and compares to a mechanistic simulation.
+This script trains ANN, GPR, and spline binding model surrogates on more or less sparse (and polluted) Langmuir data,
+runs a CADET simulation based on the hybrid model, and compares to a purely mechanistic simulation.
 
 """
 
