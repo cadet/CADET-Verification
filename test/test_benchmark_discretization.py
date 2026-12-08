@@ -1,0 +1,189 @@
+import copy
+
+import pytest
+
+from src.benchmark.discretization import (
+    combine,
+    dyadic,
+    override,
+    resolve,
+    sequence,
+    set_in,
+    update_in,
+    values_at,
+)
+
+
+def baseline():
+
+    return {
+        'unit_001': {
+            'discretization': {
+                'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 8,
+                'EXACT_INTEGRATION': 0, 'LINEAR_SOLVER': 'Band',
+            },
+            'particle_type_000': {
+                'discretization': {
+                    'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': 3, 'PAR_NELEM': 1},
+            },
+            'particle_type_001': {
+                'discretization': {
+                    'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': 3, 'PAR_NELEM': 2},
+            },
+        },
+        'unit_002': {
+            'discretization': {
+                'SPATIAL_METHOD': 'DG', 'POLYDEG': 4, 'NELEM': 4,
+                'LINEAR_SOLVER': 'Band'},
+        },
+    }
+
+
+def test_a_path_reaches_one_value():
+
+    assert values_at(baseline(), 'unit_001/discretization/NELEM') == [8]
+
+
+def test_a_wildcard_reaches_every_unit_and_every_particle_type():
+
+    assert sorted(values_at(baseline(), 'unit_*/discretization/LINEAR_SOLVER')) \
+        == ['Band', 'Band']
+    assert sorted(values_at(
+        baseline(), 'unit_001/particle_type_*/discretization/PAR_NELEM')) == [1, 2]
+
+
+def test_a_path_is_matched_case_insensitively():
+
+    assert values_at(baseline(), 'UNIT_001/Discretization/nelem') == [8]
+
+
+def test_setting_a_value_leaves_the_original_alone():
+
+    original = baseline()
+    updated = set_in(original, 'unit_001/discretization/NELEM', 64)
+
+    assert values_at(updated, 'unit_001/discretization/NELEM') == [64]
+    assert values_at(original, 'unit_001/discretization/NELEM') == [8]
+
+
+def test_setting_through_a_wildcard_reaches_every_match():
+
+    updated = set_in(baseline(), 'unit_*/discretization/LINEAR_SOLVER', 'SparseLU')
+
+    assert values_at(updated, 'unit_*/discretization/LINEAR_SOLVER') \
+        == ['SparseLU', 'SparseLU']
+
+
+def test_a_path_that_matches_nothing_is_an_error():
+
+    with pytest.raises(KeyError, match='NELEMS'):
+        set_in(baseline(), 'unit_001/discretization/NELEMS', 16)
+
+    with pytest.raises(KeyError, match='unit_003'):
+        set_in(baseline(), 'unit_003/discretization/NELEM', 16)
+
+    # A wildcard that matches nothing is just as wrong
+    with pytest.raises(KeyError, match='particle_type'):
+        set_in(baseline(), 'unit_002/particle_type_*/discretization/PAR_NELEM', 1)
+
+    set_in(baseline(), 'unit_001/discretization/NELEMS', 16, required=False)
+
+
+def test_an_empty_path_is_rejected():
+
+    with pytest.raises(ValueError, match='may not be empty'):
+        values_at(baseline(), '')
+
+
+def test_update_in_sees_the_current_value():
+
+    updated = update_in(baseline(), 'unit_*/discretization/NELEM',
+                        lambda value: value * 3)
+
+    assert sorted(values_at(updated, 'unit_*/discretization/NELEM')) == [12, 24]
+
+
+def test_a_dyadic_sweep_doubles_from_the_baseline():
+
+    refine = dyadic('unit_001/discretization/NELEM')
+
+    for level, expected in enumerate([8, 16, 32, 64]):
+        resolved = resolve(baseline(), refine, level)
+        assert values_at(resolved, 'unit_001/discretization/NELEM') == [expected]
+
+    assert values_at(resolve(baseline(), dyadic('unit_001/discretization/NELEM', 3), 2),
+                     'unit_001/discretization/NELEM') == [72]
+
+
+def test_a_refinement_does_not_consume_the_baseline():
+
+    original = baseline()
+    untouched = copy.deepcopy(original)
+    refine = dyadic('unit_001/discretization/NELEM')
+
+    for level in range(4):
+        resolve(original, refine, level)
+
+    assert original == untouched
+
+
+def test_a_stated_sweep_walks_its_values():
+
+    refine = sequence('unit_001/discretization/POLYDEG', [2, 3, 4, 5])
+
+    assert values_at(resolve(baseline(), refine, 2),
+                     'unit_001/discretization/POLYDEG') == [4]
+
+    with pytest.raises(IndexError, match='outside the 4 values'):
+        resolve(baseline(), refine, 4)
+
+
+def test_refinements_combine_to_move_more_than_one_axis():
+
+    refine = combine(
+        dyadic('unit_001/discretization/NELEM'),
+        dyadic('unit_001/particle_type_*/discretization/PAR_NELEM'),
+    )
+
+    resolved = resolve(baseline(), refine, 2)
+
+    assert values_at(resolved, 'unit_001/discretization/NELEM') == [32]
+    assert sorted(values_at(
+        resolved, 'unit_001/particle_type_*/discretization/PAR_NELEM')) == [4, 8]
+
+
+def test_a_variant_is_applied_after_the_refinement():
+
+    refine = dyadic('unit_001/discretization/NELEM')
+    variant = override({'unit_*/discretization/LINEAR_SOLVER': 'SparseLU'})
+
+    resolved = resolve(baseline(), refine, 3, variant)
+
+    assert values_at(resolved, 'unit_001/discretization/NELEM') == [64]
+    assert values_at(resolved, 'unit_*/discretization/LINEAR_SOLVER') \
+        == ['SparseLU', 'SparseLU']
+
+
+def test_a_variant_may_reach_a_particle_subgroup_and_several_units():
+
+    variant = override({
+        'unit_*/discretization/LINEAR_SOLVER': 'SparseLU',
+        'unit_001/particle_type_*/discretization/SPATIAL_METHOD': 'FV',
+        'unit_002/discretization/POLYDEG': 2,
+    })
+
+    resolved = resolve(baseline(), variant=variant)
+
+    assert values_at(resolved,
+                     'unit_001/particle_type_*/discretization/SPATIAL_METHOD') \
+        == ['FV', 'FV']
+    assert values_at(resolved, 'unit_002/discretization/POLYDEG') == [2]
+
+
+def test_resolving_without_a_refinement_copies_the_baseline():
+
+    original = baseline()
+    resolved = resolve(original)
+
+    assert resolved == original
+    assert resolved is not original
