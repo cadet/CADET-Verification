@@ -1,0 +1,88 @@
+# -*- coding: utf-8 -*-
+"""Bridging a benchmark definition into the configuration dictionaries.
+
+``bench_configs`` states a benchmark as a row across a dozen parallel lists and
+``run_convergence_analysis`` consumes it that way. A migrated setting is stated
+once, as a :class:`~src.benchmark.definition.Benchmark`, and spread back out
+here, so that both the verification run and the performance benchmark keep
+working while the entry points are migrated one at a time.
+
+This module exists only for that transition and goes away with the last caller
+of ``run_convergence_analysis``.
+"""
+
+import src.bench_func as bench_func
+from src.benchmark.discretization import values_at
+from src.benchmark.model import build
+from src.benchmark.runner import (
+    refinement_axes,
+    reference_solution,
+    resolved_levels,
+)
+
+
+TOLERANCE_PATH = 'solver/time_integrator/ABSTOL'
+
+
+def _tolerance(benchmark):
+
+    values = values_at(benchmark.baseline, TOLERANCE_PATH)
+
+    if not values:
+        raise KeyError(
+            "Benchmark " + benchmark.name + " has no " + TOLERANCE_PATH
+            + " in its baseline, which the configuration lists ask for"
+        )
+
+    return values[0]
+
+
+def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
+                     include_sens=None):
+    """The configuration dictionary of a list of benchmarks.
+
+    ``ref_filepath`` of ``None`` leaves the references out, which is what lets
+    a workflow enumerate the settings without a CADET installation.
+    ``include_sens`` of ``None`` takes what each benchmark declares; a group
+    that switches sensitivities on for all of its settings at once overrides it.
+    """
+
+    config = {key: [] for key in (
+        'cadet_config_jsons', 'cadet_config_names', 'include_sens',
+        'ref_files', 'unit_IDs', 'which', 'idas_abstol',
+        'ax_methods', 'ax_discs', 'par_methods', 'par_discs',
+        'disc_refinement_functions',
+    )}
+
+    for benchmark in benchmarks:
+        levels = resolved_levels(benchmark, small_test)
+        axes = refinement_axes(benchmark, levels)
+
+        config['cadet_config_jsons'].append(
+            build(benchmark.model, benchmark.baseline, **benchmark.model_kwargs))
+        config['cadet_config_names'].append(benchmark.name)
+        config['include_sens'].append(
+            benchmark.include_sens if include_sens is None else include_sens)
+        config['ref_files'].append(
+            [None if ref_filepath is None
+             else reference_solution(benchmark, ref_filepath)])
+        config['unit_IDs'].append(benchmark.unit_id)
+        config['which'].append(benchmark.which)
+        config['idas_abstol'].append([_tolerance(benchmark)])
+        config['ax_methods'].append([axes['ax'][0]])
+        config['ax_discs'].append([axes['ax'][1]])
+        config['par_methods'].append([axes['par'][0]])
+        config['par_discs'].append([axes['par'][1]])
+        config['disc_refinement_functions'].append(
+            [bench_func.create_object_from_config])
+
+    return config
+
+
+def extend(config, addition):
+    """Appends every row of @p addition to @p config, in place."""
+
+    for key, rows in addition.items():
+        config[key].extend(rows)
+
+    return config
