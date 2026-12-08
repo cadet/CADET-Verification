@@ -19,6 +19,8 @@ import shutil
 import platform
 from pathlib import Path
 
+from src.benchmark import naming
+
 def get_cadet_path():
     install_path = None
     
@@ -2639,7 +2641,8 @@ def generate_simulation_names_1D(prefix, methods, disc, suffix='.h5'):
 
         for d in range(0, nDisc):
 
-            name = generate_1D_name(prefix, methods[m], _disc[d], suffix)
+            name = naming.name_from_axes(
+                prefix, axial=(methods[m], _disc[d]), suffix=suffix)
             if name is not None:
                 _simulation_names.append(name)
 
@@ -2738,8 +2741,9 @@ def generate_simulation_names_2D(prefix, ax_methods, ax_disc, rad_methods, rad_d
 
         for d in range(0, nDisc):
 
-            name = generate_2D_name(
-                prefix, ax_methods[m], _ax_disc[d], rad_methods[m], _rad_disc[d], suffix)
+            name = naming.name_from_axes(
+                prefix, axial=(ax_methods[m], _ax_disc[d]),
+                radial=(rad_methods[m], _rad_disc[d]), suffix=suffix)
             if name is not None:
                 _simulation_names.append(name)
 
@@ -2924,8 +2928,9 @@ def generate_simulation_names_GRM(
 
         for d in range(0, nDisc):
 
-            name = generate_GRM_name(
-                prefix, ax_methods[m], _ax_cells[d], par_methods[m], _par_cells[d], suffix)
+            name = naming.name_from_axes(
+                prefix, axial=(ax_methods[m], _ax_cells[d]),
+                par=(par_methods[m], _par_cells[d]), suffix=suffix)
             if name is not None:
                 _simulation_names.append(name)
 
@@ -3001,8 +3006,10 @@ def generate_simulation_names_2DGRM(
 
         for d in range(0, nDisc):
 
-            name = generate_2DGRM_name(
-                prefix, ax_methods[m], _ax_cells[d], rad_methods[m], _rad_cells[d], par_methods[m], _par_cells[d], suffix)
+            name = naming.name_from_axes(
+                prefix, axial=(ax_methods[m], _ax_cells[d]),
+                par=(par_methods[m], _par_cells[d]),
+                radial=(rad_methods[m], _rad_cells[d]), suffix=suffix)
             if name is not None:
                 _simulation_names.append(name)
 
