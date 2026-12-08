@@ -29,6 +29,8 @@ def make(**overrides):
         refine=refine_nelem,
         n_levels=8,
         reference='CASEMA_reference/LRM_dynLin_1comp_benchmark1.h5',
+        transport_model='LRM',
+        n_comp=1,
     )
     arguments.update(overrides)
 
@@ -93,6 +95,24 @@ def test_a_benchmark_needs_a_baseline_and_a_refinement():
 
     with pytest.raises(ValueError, match='callable refinement'):
         make(refine=None)
+
+
+def test_the_transport_model_and_the_components_are_stated():
+
+    benchmark = make(transport_model='GRM', n_comp=4)
+
+    assert benchmark.transport_model == 'GRM'
+    assert benchmark.bound_states == 4
+    assert make(n_comp=4, n_bound=0).bound_states == 0
+
+    with pytest.raises(ValueError, match='state its transport model'):
+        make(transport_model='')
+
+    with pytest.raises(ValueError, match='at least one component'):
+        make(n_comp=0)
+
+    with pytest.raises(ValueError, match='non negative n_bound'):
+        make(n_bound=-1)
 
 
 def test_the_solution_type_is_checked():

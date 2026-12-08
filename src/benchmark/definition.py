@@ -78,6 +78,15 @@ class Benchmark:
         Path of the reference solution, relative to the data directory. ``None``
         takes the finest level as the reference and drops it from the EOC, which
         then costs one level.
+    transport_model : str
+        Which transport model the error is computed for. Stated rather than
+        read out of the name: post-processing recovers it with a regular
+        expression over the model name otherwise, which silently makes every
+        benchmark name carry it.
+    n_comp : int
+        Number of components, stated for the same reason.
+    n_bound : int or None
+        Number of bound states, defaulting to one per component.
     model_kwargs : Mapping
         Passed to ``model.build``.
     n_levels_small : int
@@ -98,6 +107,9 @@ class Benchmark:
     refine: Refinement
     n_levels: int
     reference: Optional[str]
+    transport_model: str
+    n_comp: int
+    n_bound: Optional[int] = None
     model_kwargs: Mapping[str, Any] = field(default_factory=dict)
     n_levels_small: int = 3
     which: str = 'outlet'
@@ -121,6 +133,26 @@ class Benchmark:
         if not callable(self.refine):
             raise ValueError(
                 "Benchmark " + self.name + " needs a callable refinement"
+            )
+
+        if not isinstance(self.transport_model, str) or not self.transport_model:
+            raise ValueError(
+                "Benchmark " + self.name + " has to state its transport model"
+            )
+
+        for attribute in ('n_comp', 'n_bound'):
+            count = getattr(self, attribute)
+            if attribute == 'n_bound' and count is None:
+                continue
+            if not isinstance(count, int) or count < 0:
+                raise ValueError(
+                    "Benchmark " + self.name + " needs a non negative "
+                    + attribute + ", got " + repr(count)
+                )
+
+        if self.n_comp < 1:
+            raise ValueError(
+                "Benchmark " + self.name + " needs at least one component"
             )
 
         if self.which not in ('outlet', 'bulk'):
@@ -155,6 +187,12 @@ class Benchmark:
         """Whether the finest level serves as the reference and leaves the EOC."""
 
         return self.reference is None
+
+    @property
+    def bound_states(self) -> int:
+        """Number of bound states, one per component unless stated."""
+
+        return self.n_comp if self.n_bound is None else self.n_bound
 
     def levels(self, small_test: bool = False) -> int:
         """Number of refinement levels of a full or a reduced run."""
