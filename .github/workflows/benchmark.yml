@@ -46,6 +46,11 @@ on:
         required: false
         type: number
         default: 3
+      keep_h5_files:
+        description: "Upload the simulation files alongside the results"
+        required: false
+        type: boolean
+        default: false
       small_test:
         description: "Reduced refinement, for testing the workflow only"
         required: false
@@ -323,6 +328,7 @@ jobs:
             --cadet-paths="${{ steps.builds.outputs.paths }}" \
             --n-reruns=${{ inputs.n_reruns }} \
             --small-test=${{ inputs.small_test }} \
+            --delete-h5-files=${{ !inputs.keep_h5_files }} \
             --rdm-debug-mode=true \
             --rdm-push=false \
             --branch-name=${{ steps.rdm.outputs.branch }} \
@@ -336,4 +342,5 @@ jobs:
           path: |
             verification/output/benchmark_linear_solver/**/*.json
             verification/output/benchmark_linear_solver/**/*.png
+            verification/output/benchmark_linear_solver/**/*.h5
           if-no-files-found: warn
