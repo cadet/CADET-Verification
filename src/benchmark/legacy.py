@@ -69,9 +69,9 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
 
     config = {key: [] for key in (
         'cadet_config_jsons', 'cadet_config_names', 'include_sens',
-        'ref_files', 'unit_IDs', 'which', 'idas_abstol',
+        'ref_files', 'unit_IDs', 'refinement_ID', 'which', 'idas_abstol',
         'ax_methods', 'ax_discs', 'par_methods', 'par_discs',
-        'disc_refinement_functions',
+        'rad_methods', 'rad_discs', 'disc_refinement_functions',
     )}
 
     for benchmark in benchmarks:
@@ -86,7 +86,10 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
         config['ref_files'].append(
             [None if ref_filepath is None
              else reference_solution(benchmark, ref_filepath)])
-        config['unit_IDs'].append(benchmark.unit_id)
+        config['unit_IDs'].append(benchmark.solution_unit)
+        config['refinement_ID'].append(benchmark.unit_id)
+        config['rad_methods'].append([axes['rad'][0]])
+        config['rad_discs'].append([axes['rad'][1]])
         config['which'].append(benchmark.which)
         config['idas_abstol'].append([_tolerance(benchmark)])
         config['ax_methods'].append([axes['ax'][0]])
