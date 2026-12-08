@@ -59,9 +59,14 @@ class Benchmark:
     Parameters
     ----------
     name : str
-        Identifies the benchmark in a workflow input, in the convergence json
-        and in the simulation file names, so it is restricted to the characters
-        a file name and a GitHub artifact name both accept.
+        Identifies the benchmark in a workflow input, so it has to be unique
+        and is restricted to the characters a file name and a GitHub artifact
+        name both accept.
+    setting_name : str or None
+        Names the physical model: the prefix of the simulation files and the
+        convergence json they are collected in. Several benchmarks share one,
+        which is how the numerical methods of one model stay in one json, each
+        as its own group. Defaults to @p name.
     model : Any
         Provides ``build(discretization, **model_kwargs)``, returning a CADET
         configuration. A model whose structure depends on the refinement, such
@@ -113,6 +118,7 @@ class Benchmark:
     transport_model: str
     n_comp: int
     n_bound: Optional[int] = None
+    setting_name: Optional[str] = None
     model_kwargs: Mapping[str, Any] = field(default_factory=dict)
     n_levels_small: int = 3
     which: str = 'outlet'
@@ -126,6 +132,13 @@ class Benchmark:
                 "A benchmark name must be alphanumeric, with dots, dashes and "
                 "underscores, and must not start with a separator, got "
                 + repr(self.name)
+            )
+
+        if self.setting_name is not None and not _NAME.match(self.setting_name):
+            raise ValueError(
+                "A setting name must be alphanumeric, with dots, dashes and "
+                "underscores, and must not start with a separator, got "
+                + repr(self.setting_name)
             )
 
         if not isinstance(self.baseline, dict) or not self.baseline:
@@ -184,6 +197,12 @@ class Benchmark:
                 + str(self.n_levels_small) + " levels, which is longer than its "
                 "full run of " + str(self.n_levels)
             )
+
+    @property
+    def setting(self) -> str:
+        """The physical model's name, which several benchmarks can share."""
+
+        return self.name if self.setting_name is None else self.setting_name
 
     @property
     def uses_finest_as_reference(self) -> bool:

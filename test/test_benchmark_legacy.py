@@ -16,8 +16,8 @@ ROWS = ('cadet_config_jsons', 'cadet_config_names', 'include_sens',
 def config():
 
     return legacy.benchmark_config(
-        [registry.get('LRM_dynLin_1comp_benchmark1'),
-         registry.get('GRM_dynLin_1comp_benchmark1')])
+        [registry.get('LRM_dynLin_1comp_benchmark1_DG'),
+         registry.get('GRM_dynLin_1comp_benchmark1_DG')])
 
 
 def test_every_row_has_one_entry_per_benchmark(config):
@@ -26,7 +26,8 @@ def test_every_row_has_one_entry_per_benchmark(config):
     assert all(len(config[key]) == 2 for key in ROWS)
 
 
-def test_the_names_are_the_benchmark_names(config):
+def test_the_names_are_the_setting_names(config):
+    # The setting, not the benchmark: the methods of one model share a json.
 
     assert config['cadet_config_names'] == ['LRM_dynLin_1comp_benchmark1',
                                             'GRM_dynLin_1comp_benchmark1']
@@ -60,7 +61,7 @@ def test_without_a_reference_path_no_reference_is_loaded(config):
 def test_small_test_shortens_every_series():
 
     config = legacy.benchmark_config(
-        [registry.get('GRM_dynLin_1comp_benchmark1')], small_test=True)
+        [registry.get('GRM_dynLin_1comp_benchmark1_DG')], small_test=True)
 
     assert config['ax_discs'] == [[[8, 16, 32]]]
     assert config['par_discs'] == [[[1, 2, 4]]]
@@ -71,7 +72,7 @@ def test_a_group_can_override_the_sensitivities(config):
     assert config['include_sens'] == [False, False]
 
     overridden = legacy.benchmark_config(
-        [registry.get('LRM_dynLin_1comp_benchmark1')], include_sens=True)
+        [registry.get('LRM_dynLin_1comp_benchmark1_DG')], include_sens=True)
 
     assert overridden['include_sens'] == [True]
 
@@ -79,7 +80,7 @@ def test_a_group_can_override_the_sensitivities(config):
 def test_extend_appends_row_by_row(config):
 
     addition = legacy.benchmark_config(
-        [registry.get('LRMP_dynLin_1comp_benchmark1')])
+        [registry.get('LRMP_dynLin_1comp_benchmark1_DG')])
 
     extended = legacy.extend(config, addition)
 

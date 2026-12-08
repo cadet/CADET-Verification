@@ -59,7 +59,8 @@ REFINE_BULK_AND_PARTICLE = combine(
 
 
 LRM = register(Benchmark(
-    name='LRM_dynLin_1comp_benchmark1',
+    name='LRM_dynLin_1comp_benchmark1_DG',
+    setting_name='LRM_dynLin_1comp_benchmark1',
     model=setting,
     model_kwargs=dict(spatial_method_bulk=3,
                       particle_type='EQUILIBRIUM_PARTICLE'),
@@ -72,7 +73,8 @@ LRM = register(Benchmark(
 ))
 
 LRMP = register(Benchmark(
-    name='LRMP_dynLin_1comp_benchmark1',
+    name='LRMP_dynLin_1comp_benchmark1_DG',
+    setting_name='LRMP_dynLin_1comp_benchmark1',
     model=setting,
     model_kwargs=dict(spatial_method_bulk=3,
                       particle_type='HOMOGENEOUS_PARTICLE'),
@@ -85,7 +87,8 @@ LRMP = register(Benchmark(
 ))
 
 GRM = register(Benchmark(
-    name='GRM_dynLin_1comp_benchmark1',
+    name='GRM_dynLin_1comp_benchmark1_DG',
+    setting_name='GRM_dynLin_1comp_benchmark1',
     model=setting,
     model_kwargs=dict(spatial_method_bulk=3, spatial_method_particle=3,
                       particle_type='GENERAL_RATE_PARTICLE'),
@@ -98,7 +101,8 @@ GRM = register(Benchmark(
 ))
 
 GRM_SURFACE_DIFFUSION = register(Benchmark(
-    name='GRMsd_dynLin_1comp_benchmark1',
+    name='GRMsd_dynLin_1comp_benchmark1_DG',
+    setting_name='GRMsd_dynLin_1comp_benchmark1',
     model=setting,
     model_kwargs=dict(spatial_method_bulk=3, spatial_method_particle=3,
                       particle_type='GENERAL_RATE_PARTICLE',

@@ -332,10 +332,10 @@ def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=
 
 
 LIN_1COMP_DG_BENCHMARKS = [
-    'LRM_dynLin_1comp_benchmark1',
-    'LRMP_dynLin_1comp_benchmark1',
-    'GRM_dynLin_1comp_benchmark1',
-    'GRMsd_dynLin_1comp_benchmark1',
+    'LRM_dynLin_1comp_benchmark1_DG',
+    'LRMP_dynLin_1comp_benchmark1_DG',
+    'GRM_dynLin_1comp_benchmark1_DG',
+    'GRMsd_dynLin_1comp_benchmark1_DG',
 ]
 
 

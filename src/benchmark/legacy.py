@@ -60,7 +60,7 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
 
         config['cadet_config_jsons'].append(
             build(benchmark.model, benchmark.baseline, **benchmark.model_kwargs))
-        config['cadet_config_names'].append(benchmark.name)
+        config['cadet_config_names'].append(benchmark.setting)
         config['include_sens'].append(
             benchmark.include_sens if include_sens is None else include_sens)
         config['ref_files'].append(
