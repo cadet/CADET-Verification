@@ -14,6 +14,7 @@ from joblib import Parallel, delayed
 import copy
 
 import src.utility.convergence as convergence
+from src.benchmark import naming
 from src.benchmark_models import settings_2Dchromatography
 
 
@@ -183,25 +184,12 @@ def create_object_from_config(
     """
 
     # Create configuration name
-    if rad_method is not None:
-        if par_method is not None:
-            config_name = convergence.generate_2DGRM_name(
-                setting_name, ax_method, ax_cells, rad_method, rad_cells, par_method, par_cells
-            )
-        elif ax_method is not None:
-            config_name = convergence.generate_2D_name(
-                setting_name, ax_method, ax_cells, rad_method, rad_cells
-            )
-    elif par_method is not None:
-        config_name = convergence.generate_GRM_name(
-            setting_name, ax_method, ax_cells, par_method, par_cells
-        )
-    elif ax_method is not None:
-        config_name = convergence.generate_1D_name(
-            setting_name, ax_method, ax_cells
-        )
-    else:
-        config_name = re.sub('.json', '', setting_name) + '.h5'
+    config_name = naming.name_from_axes(
+        setting_name,
+        axial=None if ax_method is None else (ax_method, ax_cells),
+        par=None if par_method is None else (par_method, par_cells),
+        radial=None if rad_method is None else (rad_method, rad_cells),
+    )
 
     # Optionally exclude sensitivities (which influence the approximation)
     if 'sensitivity' in config_data['input']:

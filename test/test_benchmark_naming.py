@@ -1,6 +1,10 @@
 import pytest
 
-from src.benchmark.naming import discretization_axes, simulation_name
+from src.benchmark.naming import (
+    discretization_axes,
+    name_from_axes,
+    simulation_name,
+)
 from src.utility import convergence
 
 
@@ -132,6 +136,15 @@ def test_a_unit_that_is_not_there_is_an_error():
         simulation_name('Col1D', discretization(3, 8), unit_id='002')
 
 
-def test_an_empty_resolution_has_no_name():
+def test_a_discretization_without_axes_keeps_the_plain_name():
 
-    assert simulation_name('Col1D', {'unit_001': {'discretization': {}}}) is None
+    assert simulation_name('Col1D', {'unit_001': {'discretization': {}}}) \
+        == 'Col1D.h5'
+    assert name_from_axes('configuration_MCT1ch.json') \
+        == 'configuration_MCT1ch.h5'
+
+
+def test_a_radial_axis_without_an_axial_one_is_rejected():
+
+    with pytest.raises(ValueError, match='needs an axial axis'):
+        name_from_axes('Col2D', axial=None, radial=(3, 2))

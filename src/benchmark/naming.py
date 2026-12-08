@@ -12,6 +12,8 @@ name looks like does not change: the encoding is still the one of
 ``convergence.generate_*_name``, which this reads the arguments for.
 """
 
+import re
+
 from src.utility import convergence
 
 
@@ -85,6 +87,46 @@ def discretization_axes(discretization, unit_id='001', particle_type='000'):
     return {'ax': axial, 'par': par, 'rad': radial}
 
 
+def name_from_axes(prefix, axial=None, par=None, radial=None, suffix='.h5'):
+    """Name of a simulation from the axes it discretizes.
+
+    The single place that decides which encoding a set of axes uses. Each axis
+    is a ``(method, resolution)`` pair or None, where the method is the
+    polynomial degree for DG and zero for FV.
+
+    Returns
+    -------
+    str or None
+        The file name, or None where the encoding rejects the resolution.
+    """
+
+    if radial is not None:
+
+        if par is not None:
+            return convergence.generate_2DGRM_name(
+                prefix, axial[0], axial[1], radial[0], radial[1],
+                par[0], par[1], suffix=suffix)
+
+        if axial is not None:
+            return convergence.generate_2D_name(
+                prefix, axial[0], axial[1], radial[0], radial[1], suffix=suffix)
+
+        raise ValueError(
+            "A radially discretized simulation needs an axial axis, "
+            "got none for " + prefix
+        )
+
+    if par is not None:
+        return convergence.generate_GRM_name(
+            prefix, axial[0], axial[1], par[0], par[1], suffix=suffix)
+
+    if axial is not None:
+        return convergence.generate_1D_name(
+            prefix, axial[0], axial[1], suffix=suffix)
+
+    return re.sub(r'\.json', '', prefix) + suffix
+
+
 def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
                     particle_type='000', suffix='.h5'):
     """Name of the simulation file of one resolved discretization.
@@ -112,28 +154,15 @@ def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
     Returns
     -------
     str or None
-        The file name, or None if the discretization names no axis at all.
+        The file name, or None where the encoding rejects the resolution.
     """
 
     prefix = benchmark_name + '_' + variant if variant else benchmark_name
 
     axes = discretization_axes(discretization, unit_id, particle_type)
-    axial, par, radial = axes['ax'], axes['par'], axes['rad']
+    axial = axes['ax']
 
-    if axial is None or axial[1] is None:
-        return None
+    if axial is not None and axial[1] is None:
+        axial = None
 
-    if radial is not None:
-        if par is not None:
-            return convergence.generate_2DGRM_name(
-                prefix, axial[0], axial[1], radial[0], radial[1],
-                par[0], par[1], suffix=suffix)
-
-        return convergence.generate_2D_name(
-            prefix, axial[0], axial[1], radial[0], radial[1], suffix=suffix)
-
-    if par is not None:
-        return convergence.generate_GRM_name(
-            prefix, axial[0], axial[1], par[0], par[1], suffix=suffix)
-
-    return convergence.generate_1D_name(prefix, axial[0], axial[1], suffix=suffix)
+    return name_from_axes(prefix, axial, axes['par'], axes['rad'], suffix)
