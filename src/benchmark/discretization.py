@@ -7,11 +7,14 @@ the compared series of a benchmark. Both are functions of the discretization,
 so comparing two linear solvers and refining a particle are the same mechanism
 and neither needs a parameter of its own anywhere in the call chain.
 
-Values are addressed by path, with ``*`` matching every key of a group:
+A baseline is rooted at the configuration's ``input`` group, so the units and
+the time integration tolerances are reached the same way. Values are addressed
+by path, with ``*`` matching every key of a group:
 
-    'unit_001/discretization/NELEM'
-    'unit_*/discretization/LINEAR_SOLVER'
-    'unit_001/particle_type_*/discretization/PAR_NELEM'
+    'model/unit_001/discretization/NELEM'
+    'model/unit_*/discretization/LINEAR_SOLVER'
+    'model/unit_001/particle_type_*/discretization/PAR_NELEM'
+    'solver/time_integrator/ABSTOL'
 
 A path that matches nothing is an error rather than a silent no-op, since the
 baseline is meant to be complete and a typo would otherwise run a benchmark
