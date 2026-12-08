@@ -29,6 +29,9 @@ from src.benchmark.naming import (
 )
 
 
+DATA_PATH = str(Path(__file__).resolve().parent.parent.parent / 'data')
+
+
 def resolved_levels(benchmark, small_test=False, variant=None):
     """The discretization of every level of one compared series, coarsest first."""
 
@@ -102,9 +105,24 @@ def method_name(benchmark, discretization):
     return name
 
 
+def reference_solution(benchmark, data_path=None):
+    """The reference a benchmark is compared against, loaded.
+
+    A benchmark names its reference by path so that it can be defined and
+    listed without a CADET installation; the solution itself is only needed
+    once there is something to compare.
+    """
+
+    if benchmark.reference is None:
+        return None
+
+    return convergence.get_solution(
+        str(Path(data_path or DATA_PATH) / benchmark.reference))
+
+
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   variant_name='', small_test=False, disambiguate=False,
-                  n_jobs=-1, rerun_sims=True, **kwargs):
+                  n_jobs=-1, rerun_sims=True, data_path=None, **kwargs):
     """Runs one compared series of @p benchmark and writes its convergence data.
 
     Parameters
@@ -153,7 +171,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     commit_hash = convergence.get_simulation(names[0]).commit_hash
 
-    reference = benchmark.reference
+    reference = reference_solution(benchmark, data_path)
 
     if benchmark.uses_finest_as_reference:
         # The finest level is the reference and leaves the convergence table,
