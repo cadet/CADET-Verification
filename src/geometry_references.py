@@ -87,13 +87,61 @@ def cadet_reference_path(file_name, data_dir):
     return os.path.join(data_dir, CADET_SUBDIR, file_name)
 
 
-def resolve(setting_name, ax_methods, data_dir, cadet_reference=None, verbose=True):
-    """Return the reference of a setting, once per method.
+def resolve_one(setting_name, data_dir, cadet_reference=None, verbose=True):
+    """Return the reference of a setting, or None.
 
     The analytical reference of the setting is used if it exists. Otherwise the
     CADET reference named by the setting is used, if it is present in the reference
-    data directory. If neither is available the reference is None, which makes
-    bench_func.run_convergence_analysis fall back to self-convergence.
+    data directory. If neither is available the reference is None, upon which the
+    convergence analysis falls back to self-convergence.
+
+    Parameters
+    ----------
+    setting_name : string
+        Name of the setting.
+    data_dir : string
+        Path of the data directory. None disables all references, i.e. falls
+        back to self-convergence.
+    cadet_reference : string
+        File name of the CADET reference of this setting in the reference data
+        directory. None for a setting that has no such reference.
+    verbose : bool
+        Report which reference is used.
+
+    Returns
+    -------
+    Cadet object or None
+    """
+    reference = analytical_reference(setting_name, data_dir)
+    if reference is not None:
+        if verbose:
+            print(f"{setting_name}: analytical reference for all methods")
+        return reference
+
+    if data_dir is not None and cadet_reference is not None:
+        path = cadet_reference_path(cadet_reference, data_dir)
+        if os.path.exists(path):
+            if verbose:
+                print(f"{setting_name}: CADET reference {cadet_reference} "
+                      "for all methods")
+            return convergence.get_simulation(path)
+
+        if verbose:
+            print(f"WARNING {setting_name}: the reference {cadet_reference} named by "
+                  "this setting is not in the reference data directory, falling back "
+                  "to self-convergence")
+        return None
+
+    if verbose:
+        print(f"{setting_name}: no reference, using self-convergence")
+
+    return None
+
+
+def resolve(setting_name, ax_methods, data_dir, cadet_reference=None, verbose=True):
+    """Return the reference of a setting, once per method.
+
+    All methods of a setting share one reference, see resolve_one.
 
     Parameters
     ----------
@@ -116,27 +164,6 @@ def resolve(setting_name, ax_methods, data_dir, cadet_reference=None, verbose=Tr
     list
         The reference, repeated once per method, entries are Cadet objects or None.
     """
-    reference = analytical_reference(setting_name, data_dir)
-    if reference is not None:
-        if verbose:
-            print(f"{setting_name}: analytical reference for all methods")
-        return [reference] * len(ax_methods)
+    reference = resolve_one(setting_name, data_dir, cadet_reference, verbose)
 
-    if data_dir is not None and cadet_reference is not None:
-        path = cadet_reference_path(cadet_reference, data_dir)
-        if os.path.exists(path):
-            if verbose:
-                print(f"{setting_name}: CADET reference {cadet_reference} "
-                      "for all methods")
-            return [convergence.get_simulation(path)] * len(ax_methods)
-
-        if verbose:
-            print(f"WARNING {setting_name}: the reference {cadet_reference} named by "
-                  "this setting is not in the reference data directory, falling back "
-                  "to self-convergence")
-        return [None] * len(ax_methods)
-
-    if verbose:
-        print(f"{setting_name}: no reference, using self-convergence")
-
-    return [None] * len(ax_methods)
+    return [reference] * len(ax_methods)
