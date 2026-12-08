@@ -115,12 +115,21 @@ def test_the_transport_model_and_the_components_are_stated():
         make(n_bound=-1)
 
 
-def test_the_solution_type_is_checked():
+def test_the_solution_has_to_be_named():
 
+    # Not a closed set: the error computation interprets the name, and the
+    # radial and the per port solutions of the 2D models are named there too.
     make(which='bulk')
+    make(which='radial_outlet')
 
-    with pytest.raises(ValueError, match='unknown solution type'):
-        make(which='inlet')
+    with pytest.raises(ValueError, match='name the solution'):
+        make(which='')
+
+
+def test_the_solution_unit_defaults_to_the_refined_one():
+
+    assert make().solution_unit == make().unit_id
+    assert make(unit_id='000', solution_unit_id='004').solution_unit == '004'
 
 
 def test_a_benchmark_does_not_change_after_construction():
