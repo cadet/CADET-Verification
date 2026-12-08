@@ -106,9 +106,16 @@ class Benchmark:
         anyone should have to remember per benchmark, so the run picks between
         the two with one flag rather than taking a count.
     which : str
-        Solution the error is computed on, ``'outlet'`` or ``'bulk'``.
+        Solution the error is computed on: ``'outlet'``, ``'bulk'``,
+        ``'radial_outlet'``, ``'outlet_port_000'``, a sensitivity and so on.
+        Interpreted by the error computation, which is why it is not a closed
+        set here.
     unit_id : str
         Unit the refinement applies to.
+    solution_unit_id : str or None
+        Unit the solution is read from, defaulting to the refined one. A 2D
+        column is refined in the column unit and read at one of the outlet
+        units its radial resolution brings along, so the two part ways there.
     include_sens : bool
         Whether the sensitivities of the configuration are run and compared.
     """
@@ -127,6 +134,7 @@ class Benchmark:
     n_levels_small: int = 3
     which: str = 'outlet'
     unit_id: str = '001'
+    solution_unit_id: Optional[str] = None
     include_sens: bool = False
 
     def __post_init__(self):
@@ -175,10 +183,10 @@ class Benchmark:
                 "Benchmark " + self.name + " needs at least one component"
             )
 
-        if self.which not in ('outlet', 'bulk'):
+        if not isinstance(self.which, str) or not self.which:
             raise ValueError(
-                "Benchmark " + self.name + " has an unknown solution type "
-                + repr(self.which)
+                "Benchmark " + self.name + " has to name the solution the "
+                "error is computed on, got " + repr(self.which)
             )
 
         minimum = 3 if self.uses_finest_as_reference else 2
@@ -201,6 +209,13 @@ class Benchmark:
                 + str(self.n_levels_small) + " levels, which is longer than its "
                 "full run of " + str(self.n_levels)
             )
+
+    @property
+    def solution_unit(self) -> str:
+        """The unit the solution is read from."""
+
+        return (self.unit_id if self.solution_unit_id is None
+                else self.solution_unit_id)
 
     @property
     def setting(self) -> str:
