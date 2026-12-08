@@ -68,12 +68,13 @@ def unit_discretization(discretization, unit_id='001', particle_type='000'):
     either of which may be absent.
     """
 
-    unit = _get(discretization, 'unit_' + unit_id)
+    model = _get(discretization, 'model')
+    unit = _get(model, 'unit_' + unit_id)
 
     if unit is None:
         raise KeyError(
-            "The discretization has no unit_" + unit_id
-            + ", it has " + ", ".join(sorted(discretization))
+            "The discretization has no model/unit_" + unit_id
+            + ", it has " + ", ".join(sorted(model or discretization))
         )
 
     particle = _get(unit, 'particle_type_' + particle_type)

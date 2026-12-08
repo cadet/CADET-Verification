@@ -7,10 +7,13 @@ from src.benchmark.model import apply_discretization, build
 
 
 DISCRETIZATION = {
-    'unit_001': {
-        'discretization': {'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 16},
-        'particle_type_000': {'discretization': {'PAR_NELEM': 4}},
+    'model': {
+        'unit_001': {
+            'discretization': {'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 16},
+            'particle_type_000': {'discretization': {'PAR_NELEM': 4}},
+        },
     },
+    'solver': {'time_integrator': {'ABSTOL': 1e-10}},
 }
 
 
@@ -53,7 +56,8 @@ def test_everything_the_discretization_does_not_mention_survives():
     assert unit['COL_LENGTH'] == 0.014
     assert unit['particle_type_000']['PAR_RADIUS'] == 4.5e-5
     assert merged['input']['model']['nunits'] == 3
-    assert merged['input']['solver']['time_integrator']['ABSTOL'] == 1e-8
+    # The tolerance is part of the discretization and is reached by the same path
+    assert merged['input']['solver']['time_integrator']['ABSTOL'] == 1e-10
 
     # The method is replaced rather than merged alongside the old one
     assert unit['discretization']['SPATIAL_METHOD'] == 'DG'
@@ -82,10 +86,10 @@ def test_keys_are_matched_case_insensitively():
     assert 'discretization' not in merged['input']['model']['unit_001']
 
 
-def test_a_configuration_without_a_model_group_is_rejected():
+def test_a_configuration_without_an_input_group_is_rejected():
 
-    with pytest.raises(ValueError, match='input/model group'):
-        apply_discretization({'input': {}}, DISCRETIZATION)
+    with pytest.raises(ValueError, match='input group'):
+        apply_discretization({'model': {}}, DISCRETIZATION)
 
 
 def test_a_model_that_states_build_is_asked_directly():

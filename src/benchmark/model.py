@@ -39,20 +39,22 @@ def _merge(target, source):
 
 
 def apply_discretization(config, discretization):
-    """A copy of @p config with @p discretization written into its units.
+    """A copy of @p config with @p discretization written into its input group.
 
-    The discretization is addressed the way the configuration is, so this is a
-    merge and needs to know nothing about what any of the values mean.
+    The discretization is rooted at ``input``, so it reaches the units under
+    ``model`` and the time integration tolerances under ``solver`` with the same
+    paths. It is addressed the way the configuration is, which makes this a
+    merge that needs to know nothing about what any value means.
     """
 
     merged = copy.deepcopy(config)
 
-    if 'input' not in merged or 'model' not in merged['input']:
+    if 'input' not in merged:
         raise ValueError(
-            "A CADET configuration needs an input/model group to discretize"
+            "A CADET configuration needs an input group to discretize"
         )
 
-    _merge(merged['input']['model'], discretization)
+    _merge(merged['input'], discretization)
 
     return merged
 

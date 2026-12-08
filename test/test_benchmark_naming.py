@@ -51,7 +51,7 @@ def discretization(ax_method, ax_cells,
                 'FV_BOUNDARY_ORDER': 2,
             }}
 
-    return {'unit_001': unit}
+    return {'model': {'unit_001': unit}}
 
 
 BULK = [(0, 8), (0, 32), (3, 8), (4, 16), (5, 1)]
@@ -139,7 +139,7 @@ def test_a_unit_that_is_not_there_is_an_error():
 
 def test_a_discretization_without_axes_keeps_the_plain_name():
 
-    assert simulation_name('Col1D', {'unit_001': {'discretization': {}}}) \
+    assert simulation_name('Col1D', {'model': {'unit_001': {'discretization': {}}}}) \
         == 'Col1D.h5'
     assert name_from_axes('configuration_MCT1ch.json') \
         == 'configuration_MCT1ch.h5'
@@ -164,7 +164,7 @@ def test_the_digest_separates_what_the_encoding_does_not_carry():
 
     coarse = discretization(3, 8)
     fine = discretization(3, 8)
-    fine['unit_001']['discretization']['EXACT_INTEGRATION'] = 1
+    fine['model']['unit_001']['discretization']['EXACT_INTEGRATION'] = 1
 
     assert simulation_name('Col1D', coarse) == simulation_name('Col1D', fine)
     assert simulation_name('Col1D', coarse, disambiguate=True) \
@@ -173,21 +173,21 @@ def test_the_digest_separates_what_the_encoding_does_not_carry():
 
 def test_the_digest_does_not_depend_on_key_order_or_on_the_run():
 
-    one = {'unit_001': {'discretization': {
-        'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 8}}}
-    other = {'unit_001': {'discretization': {
-        'NELEM': 8, 'SPATIAL_METHOD': 'DG', 'POLYDEG': 3}}}
+    one = {'model': {'unit_001': {'discretization': {
+        'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 8}}}}
+    other = {'model': {'unit_001': {'discretization': {
+        'NELEM': 8, 'SPATIAL_METHOD': 'DG', 'POLYDEG': 3}}}}
 
     assert discretization_digest(one) == discretization_digest(other)
     assert discretization_digest(one) == discretization_digest(one)
     # Pinned, so that a rerun of an earlier run still finds its files
-    assert discretization_digest(one) == '935a978f'
+    assert discretization_digest(one) == '7f75cd06'
 
 
 def test_the_digest_survives_a_value_json_cannot_hold():
 
     resolved = discretization(0, 8)
-    resolved['unit_001']['discretization']['GRID_FACES'] = \
+    resolved['model']['unit_001']['discretization']['GRID_FACES'] = \
         __import__('numpy').linspace(0.0, 1.0, 9)
 
     assert len(discretization_digest(resolved)) == 8
