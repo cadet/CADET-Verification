@@ -11,13 +11,13 @@ This module exists only for that transition and goes away with the last caller
 of ``run_convergence_analysis``.
 """
 
-import src.bench_func as bench_func
 from src.benchmark.discretization import values_at
 from src.benchmark.model import build
 from src.benchmark.runner import (
     refinement_axes,
     reference_solution,
     resolved_levels,
+    simulation,
 )
 
 
@@ -35,6 +35,26 @@ def _tolerance(benchmark):
         )
 
     return values[0]
+
+
+def refinement_function(benchmark, small_test=False):
+    """A ``disc_refinement_functions`` entry that builds one level.
+
+    Every benchmark goes through its model's ``build``, so a model that has to
+    be rebuilt for every level and one that only has its element count written
+    over take the same path here.
+    """
+
+    levels = resolved_levels(benchmark, small_test)
+
+    def refine(disc_idx=0, output_path=None, only_return_name=False, **kwargs):
+
+        model = simulation(benchmark, levels[disc_idx], output_path,
+                           save=not only_return_name)
+
+        return model.filename if only_return_name else model
+
+    return refine
 
 
 def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
@@ -74,7 +94,7 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
         config['par_methods'].append([axes['par'][0]])
         config['par_discs'].append([axes['par'][1]])
         config['disc_refinement_functions'].append(
-            [bench_func.create_object_from_config])
+            [refinement_function(benchmark, small_test)])
 
     return config
 
