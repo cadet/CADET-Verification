@@ -1,0 +1,222 @@
+import os
+import types
+
+import pytest
+from cadet import Cadet
+
+from src.benchmark import Benchmark
+from src.benchmark.discretization import combine, dyadic, override, values_at
+from src.benchmark.runner import (
+    method_name,
+    refinement_axes,
+    resolved_levels,
+    simulation,
+)
+
+
+@pytest.fixture
+def cadet_path():
+    """An installation to attach the written configurations to.
+
+    CADET_INSTALL_PATH names one explicitly; otherwise the one on the PATH is
+    used, and the test is skipped where there is none.
+    """
+
+    stated = os.environ.get('CADET_INSTALL_PATH')
+
+    if stated:
+        return stated
+
+    try:
+        Cadet()
+    except Exception:
+        pytest.skip("No CADET installation available")
+
+    return None
+
+
+def baseline():
+
+    return {
+        'model': {
+            'unit_001': {
+                'discretization': {
+                    'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 8,
+                    'USE_COLLOCATION_DG': 1, 'LINEAR_SOLVER': 'Band'},
+                'particle_type_000': {
+                    'discretization': {
+                        'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': 3,
+                        'PAR_NELEM': 1, 'PAR_DISC_TYPE': 'EQUIDISTANT_PAR'}},
+            },
+        },
+        'solver': {'time_integrator': {'ABSTOL': 1e-8}},
+    }
+
+
+def configuration(**kwargs):
+
+    return {
+        'input': {
+            'model': {
+                'nunits': 2,
+                'unit_001': {
+                    'UNIT_TYPE': 'GENERAL_RATE_MODEL',
+                    'discretization': {'SPATIAL_METHOD': 'FV', 'NCOL': 1},
+                    'particle_type_000': {'discretization': {'NCELLS': 1}},
+                },
+            },
+            'solver': {'time_integrator': {'ABSTOL': 1e-4}},
+            'sensitivity': {'NSENS': 1},
+        },
+    }
+
+
+def make(**overrides):
+
+    arguments = dict(
+        name='GRM_dynLin_1comp_benchmark1',
+        model=types.SimpleNamespace(get_model=configuration),
+        baseline=baseline(),
+        refine=dyadic('model/unit_001/discretization/NELEM'),
+        n_levels=4,
+        n_levels_small=3,
+        reference='some_reference.h5',
+        transport_model='GRM',
+        n_comp=1,
+    )
+    arguments.update(overrides)
+
+    return Benchmark(**arguments)
+
+
+def test_every_level_is_resolved_from_the_baseline():
+
+    levels = resolved_levels(make())
+
+    assert len(levels) == 4
+    assert [values_at(level, 'model/unit_001/discretization/NELEM')[0]
+            for level in levels] == [8, 16, 32, 64]
+
+
+def test_a_small_run_resolves_fewer_levels():
+
+    assert len(resolved_levels(make(), small_test=True)) == 3
+
+
+def test_a_variant_reaches_every_level():
+
+    variant = override({'model/unit_*/discretization/LINEAR_SOLVER': 'SparseLU'})
+    levels = resolved_levels(make(), variant=variant)
+
+    for level in levels:
+        assert values_at(
+            level, 'model/unit_001/discretization/LINEAR_SOLVER') == ['SparseLU']
+
+
+def test_the_axes_are_read_back_out_of_what_was_resolved():
+
+    benchmark = make(refine=combine(
+        dyadic('model/unit_001/discretization/NELEM'),
+        dyadic('model/unit_001/particle_type_*/discretization/PAR_NELEM'),
+    ))
+
+    axes = refinement_axes(benchmark, resolved_levels(benchmark))
+
+    assert axes['ax'] == (3, [8, 16, 32, 64])
+    assert axes['par'] == (3, [1, 2, 4, 8])
+    assert axes['rad'] == (None, None)
+
+
+def test_an_axis_that_is_not_refined_still_reports_its_resolution():
+
+    benchmark = make()
+    axes = refinement_axes(benchmark, resolved_levels(benchmark))
+
+    assert axes['par'] == (3, [1, 1, 1, 1])
+
+
+def test_the_json_group_follows_the_discretization():
+
+    benchmark = make()
+    levels = resolved_levels(benchmark)
+
+    assert method_name(benchmark, levels[0]) == 'DG_P3parP3'
+
+
+def test_the_json_group_distinguishes_a_variant_that_changes_the_method():
+
+    benchmark = make()
+    collocation = resolved_levels(benchmark)[0]
+    exact = resolved_levels(benchmark, variant=override(
+        {'model/unit_001/discretization/USE_COLLOCATION_DG': 0}))[0]
+
+    assert method_name(benchmark, collocation) == 'DG_P3parP3'
+    assert method_name(benchmark, exact) == 'exIntDG_P3parP3'
+
+
+def test_a_simulation_carries_the_resolved_discretization(tmp_path, cadet_path):
+
+    benchmark = make()
+    resolved = resolved_levels(benchmark)[2]
+
+    model = simulation(benchmark, resolved, tmp_path, save=False,
+                       cadet_path=cadet_path)
+    unit = model.root.input['model']['unit_001']
+
+    assert unit['discretization']['NELEM'] == 32
+    assert unit['discretization']['SPATIAL_METHOD'] == 'DG'
+    assert model.root.input['solver']['time_integrator']['ABSTOL'] == 1e-8
+    assert model.filename.endswith('GRM_dynLin_1comp_benchmark1_cDG_P3Z32_GSM_parP3parZ1.h5')
+
+
+def test_a_variant_separates_the_simulation_files(tmp_path, cadet_path):
+
+    benchmark = make()
+    resolved = resolved_levels(benchmark)[0]
+
+    plain = simulation(benchmark, resolved, tmp_path, save=False,
+                       cadet_path=cadet_path)
+    series = simulation(benchmark, resolved, tmp_path, variant_name='eigenLU',
+                        save=False, cadet_path=cadet_path)
+
+    assert plain.filename != series.filename
+    assert 'eigenLU' in series.filename
+
+
+def test_sensitivities_are_dropped_unless_they_are_asked_for(tmp_path, cadet_path):
+
+    resolved = resolved_levels(make())[0]
+
+    without = simulation(make(), resolved, tmp_path, save=False,
+                         cadet_path=cadet_path)
+    with_sens = simulation(make(include_sens=True), resolved, tmp_path,
+                           save=False, cadet_path=cadet_path)
+
+    assert 'sensitivity' not in without.root.input
+    assert with_sens.root.input['sensitivity']['NSENS'] == 1
+
+
+def test_a_run_without_a_compared_series_applies_no_variant():
+
+    # The variant is a function and the name is a string; an empty name must
+    # not be mistaken for a variant to apply
+    assert len(resolved_levels(make(), variant=None)) == 4
+
+
+def test_a_benchmark_without_a_reference_gives_up_its_finest_level():
+
+    benchmark = make(reference=None, n_levels=4, n_levels_small=3)
+
+    assert benchmark.uses_finest_as_reference
+    assert len(resolved_levels(benchmark)) == 4
+
+
+def test_a_simulation_is_written_where_it_is_asked_for(tmp_path, cadet_path):
+
+    benchmark = make()
+    resolved = resolved_levels(benchmark)[0]
+
+    model = simulation(benchmark, resolved, tmp_path, save=True,
+                       cadet_path=cadet_path)
+
+    assert (tmp_path / model.filename.split('/')[-1].split('\\')[-1]).is_file()
