@@ -7,6 +7,16 @@ from src.benchmark.definition import (
     Refinement,
     Variant,
 )
+from src.benchmark.discretization import (
+    combine,
+    dyadic,
+    override,
+    resolve,
+    sequence,
+    set_in,
+    update_in,
+    values_at,
+)
 from src.benchmark.naming import (
     discretization_axes,
     discretization_digest,
@@ -19,8 +29,16 @@ __all__ = [
     'Discretization',
     'Refinement',
     'Variant',
+    'combine',
     'discretization_axes',
     'discretization_digest',
+    'dyadic',
     'name_from_axes',
+    'override',
+    'resolve',
+    'sequence',
+    'set_in',
     'simulation_name',
+    'update_in',
+    'values_at',
 ]
