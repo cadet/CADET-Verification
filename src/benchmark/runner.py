@@ -116,8 +116,12 @@ def reference_solution(benchmark, data_path=None):
     if benchmark.reference is None:
         return None
 
-    return convergence.get_solution(
-        str(Path(data_path or DATA_PATH) / benchmark.reference))
+    data_path = data_path or DATA_PATH
+
+    if callable(benchmark.reference):
+        return benchmark.reference(data_path)
+
+    return convergence.get_solution(str(Path(data_path) / benchmark.reference))
 
 
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
@@ -173,7 +177,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     reference = reference_solution(benchmark, data_path)
 
-    if benchmark.uses_finest_as_reference:
+    if reference is None:
         # The finest level is the reference and leaves the convergence table,
         # which is why a benchmark without a stated reference needs one more
         reference = Path(names.pop()).name

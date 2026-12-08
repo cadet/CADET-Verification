@@ -8,6 +8,7 @@ from src.benchmark import Benchmark
 from src.benchmark.discretization import combine, dyadic, override, values_at
 from src.benchmark.runner import (
     method_name,
+    reference_solution,
     refinement_axes,
     resolved_levels,
     simulation,
@@ -220,3 +221,29 @@ def test_a_simulation_is_written_where_it_is_asked_for(tmp_path, cadet_path):
                        cadet_path=cadet_path)
 
     assert (tmp_path / model.filename.split('/')[-1].split('\\')[-1]).is_file()
+
+
+def test_a_reference_can_be_looked_up(tmp_path):
+
+    seen = []
+
+    def look_up(data_path):
+        seen.append(data_path)
+        return 'resolved'
+
+    benchmark = make(reference=look_up)
+
+    assert reference_solution(benchmark, str(tmp_path)) == 'resolved'
+    assert seen == [str(tmp_path)]
+
+
+def test_a_benchmark_without_a_reference_resolves_to_none():
+
+    assert reference_solution(make(reference=None)) is None
+
+
+def test_a_looked_up_reference_still_affords_the_finest_level():
+
+    assert make(reference=lambda data_path: None).uses_finest_as_reference
+    assert make(reference=None).uses_finest_as_reference
+    assert not make(reference='a/b.h5').uses_finest_as_reference
