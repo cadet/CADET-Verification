@@ -263,6 +263,21 @@ jobs:
           ref: ${{ inputs.verification_ref }}
           path: verification
 
+      - name: Resolve the CADET-RDM branch
+        id: rdm
+        working-directory: verification
+        # CADET-RDM takes a branch, not a ref: ProjectRepo checks the name out again in
+        # the working copy the checkout above has already placed at verification_ref.
+        # A commit leaves a detached HEAD, which has no name to check out, so it gets a
+        # local branch pointing at it.
+        run: |
+          if branch=$(git symbolic-ref -q --short HEAD); then
+            echo "branch=${branch}" >> $GITHUB_OUTPUT
+          else
+            git switch -c benchmark-run
+            echo "branch=benchmark-run" >> $GITHUB_OUTPUT
+          fi
+
       - name: Install CADET-Verification
         # CADET-Python and CADET-RDM only. The cadet extra would also install a
         # CADET-Core of its own, and the measured binaries are the ones built here.
@@ -310,7 +325,7 @@ jobs:
             --small-test=${{ inputs.small_test }} \
             --rdm-debug-mode=true \
             --rdm-push=false \
-            --branch-name=${{ inputs.verification_ref }} \
+            --branch-name=${{ steps.rdm.outputs.branch }} \
             --commit-message="Performance benchmark, ${{ inputs.benchmark_method }}, ${{ matrix.setting }}, GitHub runner"
 
       - name: Upload results
