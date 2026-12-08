@@ -8,6 +8,9 @@ benchmarks in https://doi.org/10.1016/j.compchemeng.2023.108340
 from addict import Dict
 import numpy as np
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
 
 def get_column_geometry_configuration(geometry: str):
 
@@ -415,3 +418,45 @@ def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_particle):
 #     print(return_data.error_message)
 #     raise Exception(f"simulation failed")
 # model.load_from_file()
+
+BULK = 'model/unit_001/discretization/'
+PARTICLE = 'model/unit_001/particle_type_*/discretization/'
+
+
+def _method(discretization, path, degree_key):
+    """The spatial method a discretization group states, or None if it has none."""
+
+    method = values_at(discretization, path + 'SPATIAL_METHOD')
+
+    if not method:
+        return None
+
+    if str(method[0]).upper() == 'FV':
+        return 0
+
+    return values_at(discretization, path + degree_key)[0]
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization.
+
+    The spatial methods are read off the discretization rather than passed
+    beside it, so that a benchmark states each of them once. Everything else
+    the discretization holds is written into the configuration afterwards.
+    """
+
+    model_kwargs = dict(model_kwargs)
+    model_kwargs.setdefault(
+        'spatial_method_bulk', _method(discretization, BULK, 'POLYDEG'))
+
+    particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
+
+    if particle is not None:
+        model_kwargs.setdefault('spatial_method_particle', particle)
+
+    tolerance = values_at(discretization, 'solver/time_integrator/ABSTOL')
+
+    if tolerance:
+        model_kwargs.setdefault('idas_reftol', tolerance[0])
+
+    return apply_discretization(get_model(**model_kwargs), discretization)
