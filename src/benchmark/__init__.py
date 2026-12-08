@@ -17,6 +17,7 @@ from src.benchmark.discretization import (
     update_in,
     values_at,
 )
+from src.benchmark.model import apply_discretization, build
 from src.benchmark.naming import (
     discretization_axes,
     discretization_digest,
@@ -29,6 +30,8 @@ __all__ = [
     'Discretization',
     'Refinement',
     'Variant',
+    'apply_discretization',
+    'build',
     'combine',
     'discretization_axes',
     'discretization_digest',
