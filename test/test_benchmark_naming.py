@@ -2,6 +2,7 @@ import pytest
 
 from src.benchmark.naming import (
     discretization_axes,
+    discretization_digest,
     name_from_axes,
     simulation_name,
 )
@@ -148,3 +149,45 @@ def test_a_radial_axis_without_an_axial_one_is_rejected():
 
     with pytest.raises(ValueError, match='needs an axial axis'):
         name_from_axes('Col2D', axial=None, radial=(3, 2))
+
+
+def test_the_digest_is_off_unless_it_is_asked_for():
+
+    resolved = discretization(3, 8)
+
+    assert simulation_name('Col1D', resolved) == 'Col1D_DG_P3Z8.h5'
+    assert simulation_name('Col1D', resolved, disambiguate=True) \
+        != 'Col1D_DG_P3Z8.h5'
+
+
+def test_the_digest_separates_what_the_encoding_does_not_carry():
+
+    coarse = discretization(3, 8)
+    fine = discretization(3, 8)
+    fine['unit_001']['discretization']['EXACT_INTEGRATION'] = 1
+
+    assert simulation_name('Col1D', coarse) == simulation_name('Col1D', fine)
+    assert simulation_name('Col1D', coarse, disambiguate=True) \
+        != simulation_name('Col1D', fine, disambiguate=True)
+
+
+def test_the_digest_does_not_depend_on_key_order_or_on_the_run():
+
+    one = {'unit_001': {'discretization': {
+        'SPATIAL_METHOD': 'DG', 'POLYDEG': 3, 'NELEM': 8}}}
+    other = {'unit_001': {'discretization': {
+        'NELEM': 8, 'SPATIAL_METHOD': 'DG', 'POLYDEG': 3}}}
+
+    assert discretization_digest(one) == discretization_digest(other)
+    assert discretization_digest(one) == discretization_digest(one)
+    # Pinned, so that a rerun of an earlier run still finds its files
+    assert discretization_digest(one) == '935a978f'
+
+
+def test_the_digest_survives_a_value_json_cannot_hold():
+
+    resolved = discretization(0, 8)
+    resolved['unit_001']['discretization']['GRID_FACES'] = \
+        __import__('numpy').linspace(0.0, 1.0, 9)
+
+    assert len(discretization_digest(resolved)) == 8
