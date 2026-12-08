@@ -16,7 +16,6 @@ from functools import partial
 import src.bench_func as bench_func
 import src.utility.convergence as convergence
 from src import analytical
-from src import geometry_references
 from src.benchmark import legacy, registry, settings  # noqa: F401
 
 from src.benchmark_models import settings_2Dchromatography
