@@ -47,10 +47,27 @@ def test_the_tolerance_comes_from_the_baseline(config):
     assert config['idas_abstol'] == [[1e-12], [1e-12]]
 
 
-def test_the_refinement_function_is_the_established_one(config):
+def test_every_benchmark_brings_its_own_refinement_function(config):
+    # Not create_object_from_config: a benchmark builds through its model, so
+    # one that has to be rebuilt per level takes the same path as one that does
+    # not.
 
-    assert config['disc_refinement_functions'] == [
-        [bench_func.create_object_from_config]] * 2
+    functions = [row[0] for row in config['disc_refinement_functions']]
+
+    assert all(callable(function) for function in functions)
+    assert all(function is not bench_func.create_object_from_config
+               for function in functions)
+    assert functions[0] is not functions[1]
+
+
+def test_a_refinement_function_names_the_level_it_builds(config, tmp_path):
+
+    refine = config['disc_refinement_functions'][0][0]
+
+    assert refine(disc_idx=0, output_path=str(tmp_path),
+                  only_return_name=True).endswith(
+        'LRM_dynLin_1comp_benchmark1_DG_P3Z1.h5')
+    assert not list(tmp_path.iterdir())
 
 
 def test_without_a_reference_path_no_reference_is_loaded(config):
