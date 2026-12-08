@@ -334,11 +334,16 @@ def run_setting(method, name, output_path, builds, versions, n_reruns, small_tes
 
 
 def describe_builds(builds):
-    """Version and commit of each measured build, by label.
+    """Version, commit and build recipe of each measured build, by label.
 
     Reads them through the install path of each build rather than through the
     installation on the PATH, so that it also works when the builds are given
     explicitly and nothing is installed in the environment.
+
+    A compute time is only comparable against another one produced by the same
+    recipe, so whatever BENCHMARK_BUILD.json the installation carries is taken
+    along. A build that was not produced by the workflow has none, which is not
+    an error but is worth seeing in the metadata.
     """
 
     from cadet import Cadet
@@ -354,6 +359,13 @@ def describe_builds(builds):
             'cadet_version': cadet.version,
             'cadet_commit_hash': cadet.commit_hash,
         }
+
+        recipe_path = Path(cadet_path) / 'BENCHMARK_BUILD.json'
+        if recipe_path.is_file():
+            with open(recipe_path) as handle:
+                versions[label]['build'] = json.load(handle)
+        else:
+            versions[label]['build'] = None
 
         print("::notice::build " + label + ": CADET-Core " + str(cadet.version)
               + ", commit " + str(cadet.commit_hash))

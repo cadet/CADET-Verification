@@ -166,6 +166,9 @@ jobs:
       SRC_DIR: ${{ github.workspace }}/core
       BUILD_DIR: ${{ github.workspace }}/build
       INSTALL_PREFIX: ${{ github.workspace }}/install
+      EIGEN_REPOSITORY: https://gitlab.com/libeigen/eigen.git
+      EIGEN_BRANCH: "5.0"
+      CADET_CMAKE_FLAGS: "-DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF -DNUM_MAX_AD_DIRS=161"
 
     steps:
       - name: Check out CADET-Core
@@ -193,17 +196,47 @@ jobs:
             libtbb-dev \
             libsuperlu-dev
 
-      - name: Build Eigen
+      - name: Resolve the Eigen revision
+        id: eigen
+        # EIGEN_BRANCH moves, so the commit behind it is resolved once and both the
+        # checkout and the cache key use it. A cache that outlives a move of the
+        # branch would otherwise be served for a different Eigen.
         run: |
-          git clone https://gitlab.com/libeigen/eigen.git
+          sha=$(git ls-remote "${EIGEN_REPOSITORY}" "refs/heads/${EIGEN_BRANCH}" | cut -f1)
+          if [ -z "${sha}" ]; then
+            echo "Could not resolve ${EIGEN_BRANCH} in ${EIGEN_REPOSITORY}"
+            exit 1
+          fi
+          echo "sha=${sha}" >> $GITHUB_OUTPUT
+
+      - name: Restore Eigen
+        id: eigen-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.INSTALL_PREFIX }}
+          key: eigen-${{ runner.os }}-${{ steps.eigen.outputs.sha }}
+
+      - name: Build Eigen
+        if: steps.eigen-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone "${EIGEN_REPOSITORY}" eigen
           cd eigen
-          git checkout --detach origin/5.0
+          git checkout --detach "${{ steps.eigen.outputs.sha }}"
           cmake -S . -B build \
             -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
             -DEIGEN_BUILD_BLAS=OFF \
             -DEIGEN_BUILD_LAPACK=OFF \
             -DBUILD_TESTING=OFF
           cmake --install build
+
+      - name: Save Eigen
+        # Saved here rather than at the end of the job, since CADET-Core installs into
+        # the same prefix and has no business in an Eigen cache
+        if: steps.eigen-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.INSTALL_PREFIX }}
+          key: eigen-${{ runner.os }}-${{ steps.eigen.outputs.sha }}
 
       - name: Build and install CADET-Core
         run: |
@@ -212,11 +245,9 @@ jobs:
           cd "${BUILD_DIR}"
           cmake \
             -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
-            -DCMAKE_BUILD_TYPE=Release \
             -DEIGEN3_DIR="${INSTALL_PREFIX}/eigen" \
             "${SRC_DIR}" \
-            -DENABLE_TESTS=OFF \
-            -DNUM_MAX_AD_DIRS=161
+            ${CADET_CMAKE_FLAGS}
           make install -j$(nproc)
 
       - name: Pack the installation
@@ -225,6 +256,23 @@ jobs:
           ${INSTALL_PREFIX}/bin/cadet-cli --version
           echo "${{ matrix.build.ref }} $(git -C "${SRC_DIR}" rev-parse HEAD)" \
             > "${INSTALL_PREFIX}/BENCHMARK_REF"
+          # A compute time is only comparable against another one built the same way,
+          # so the recipe travels with the installation and ends up in the metadata
+          python3 - > "${INSTALL_PREFIX}/BENCHMARK_BUILD.json" <<PY
+          import json, subprocess
+          print(json.dumps({
+              'ref': "${{ matrix.build.ref }}",
+              'commit': subprocess.check_output(
+                  ['git', '-C', "${SRC_DIR}", 'rev-parse', 'HEAD']).decode().strip(),
+              'eigen_repository': "${EIGEN_REPOSITORY}",
+              'eigen_branch': "${EIGEN_BRANCH}",
+              'eigen_commit': "${{ steps.eigen.outputs.sha }}",
+              'compiler': subprocess.check_output(
+                  ['g++', '--version']).decode().splitlines()[0],
+              'cmake_flags': "${CADET_CMAKE_FLAGS}",
+              'runner': "${{ runner.os }}-${{ runner.arch }}",
+          }, indent=2))
+          PY
           # An artifact does not preserve the executable bit, so the tree is tarred
           tar czf "${{ github.workspace }}/cadet-${{ matrix.build.label }}.tar.gz" \
             -C "${INSTALL_PREFIX}" .
