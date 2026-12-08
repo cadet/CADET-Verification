@@ -1,0 +1,209 @@
+# -*- coding: utf-8 -*-
+"""Running one compared series of a benchmark and writing its convergence data.
+
+The discretization of every level is resolved from the baseline, and the
+refinement axes that post-processing still asks for are read back out of those
+resolved discretizations. That is the inversion this package is for: the lists
+of methods and cells are derived from the discretization rather than being the
+place a refinement is stated, so a benchmark that refines something no list
+covers needs nothing added here.
+
+The error computation, the order of convergence and the output format are the
+established ones and are not touched.
+"""
+
+import copy
+from pathlib import Path
+
+from cadet import Cadet
+from joblib import Parallel, delayed
+
+import src.bench_func as bench_func
+import src.utility.convergence as convergence
+from src.benchmark.discretization import resolve
+from src.benchmark.model import build
+from src.benchmark.naming import (
+    discretization_axes,
+    simulation_name,
+    unit_discretization,
+)
+
+
+def resolved_levels(benchmark, small_test=False, variant=None):
+    """The discretization of every level of one compared series, coarsest first."""
+
+    return [resolve(benchmark.baseline, benchmark.refine, level, variant)
+            for level in range(benchmark.levels(small_test))]
+
+
+def simulation(benchmark, discretization, output_path, variant_name='',
+               disambiguate=False, save=True, cadet_path=None):
+    """The Cadet object of one level, saved under its own name.
+
+    The installation is named here rather than left to be found on the PATH,
+    since a benchmark measures particular builds and the one that writes a file
+    should be the one that runs it.
+    """
+
+    config = build(benchmark.model, discretization, **dict(benchmark.model_kwargs))
+
+    if not benchmark.include_sens and 'sensitivity' in config['input']:
+        config = copy.deepcopy(config)
+        config['input'].pop('sensitivity')
+
+    name = simulation_name(
+        benchmark.name, discretization, variant=variant_name,
+        unit_id=benchmark.unit_id, disambiguate=disambiguate)
+
+    if name is None:
+        raise ValueError(
+            "Benchmark " + benchmark.name + " resolved to a discretization "
+            "that has no name"
+        )
+
+    model = Cadet() if cadet_path is None else Cadet(install_path=cadet_path)
+    model.root.input = copy.deepcopy(config['input'])
+    model.filename = str(Path(output_path) / name)
+
+    if save:
+        model.save()
+
+    return model
+
+
+def refinement_axes(benchmark, discretizations):
+    """The method and the per level resolution of each axis, read back out.
+
+    Post-processing takes the axes as a method and a list of resolutions. They
+    are derived here rather than stated, so that they cannot disagree with what
+    was actually simulated.
+    """
+
+    axes = [discretization_axes(resolved, benchmark.unit_id)
+            for resolved in discretizations]
+
+    def axis(key):
+        if axes[0][key] is None:
+            return None, None
+        return axes[0][key][0], [entry[key][1] for entry in axes]
+
+    return {'ax': axis('ax'), 'par': axis('par'), 'rad': axis('rad')}
+
+
+def method_name(benchmark, discretization):
+    """The key a series is written under in the convergence json."""
+
+    bulk, particle = unit_discretization(discretization, benchmark.unit_id)
+    name = convergence.generate_bulkDisc_name(bulk)
+
+    if particle is not None:
+        name = name + convergence.generate_parDisc_name(particle, name)
+
+    return name
+
+
+def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
+                  variant_name='', small_test=False, disambiguate=False,
+                  n_jobs=-1, rerun_sims=True, **kwargs):
+    """Runs one compared series of @p benchmark and writes its convergence data.
+
+    Parameters
+    ----------
+    benchmark : Benchmark
+        What to run.
+    output_path : str or Path
+        Directory the simulation files and the convergence json are written to.
+    cadet_path : str or None
+        Installation to measure. None uses the one of the environment.
+    variant : Variant or None
+        The compared series, applied after the refinement.
+    variant_name : str
+        Name of that series, which separates its files and its json group.
+    small_test : bool
+        Run the reduced number of levels.
+    disambiguate : bool
+        Put a digest of the discretization into the simulation names.
+    n_jobs : int
+        Workers for the simulations.
+    rerun_sims : bool
+        Run the simulations, as opposed to only reading files a previous run
+        left behind.
+
+    Returns
+    -------
+    Path
+        The convergence json.
+    """
+
+    output_path = Path(output_path)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    discretizations = resolved_levels(benchmark, small_test, variant)
+
+    models = [simulation(benchmark, resolved, output_path, variant_name,
+                         disambiguate, save=rerun_sims, cadet_path=cadet_path)
+              for resolved in discretizations]
+
+    names = [model.filename for model in models]
+
+    if rerun_sims:
+        Parallel(n_jobs=n_jobs, verbose=0)(
+            delayed(bench_func.run_simulation_in_verification)(model, cadet_path)
+            for model in zip(models))
+
+    commit_hash = convergence.get_simulation(names[0]).commit_hash
+
+    reference = benchmark.reference
+
+    if benchmark.uses_finest_as_reference:
+        # The finest level is the reference and leaves the convergence table,
+        # which is why a benchmark without a stated reference needs one more
+        reference = Path(names.pop()).name
+        discretizations.pop()
+        models.pop()
+
+    axes = refinement_axes(benchmark, discretizations)
+
+    kwargs.setdefault('refinement_ID', benchmark.unit_id)
+
+    table = convergence.recalculate_results(
+        file_path=str(output_path) + '/',
+        model=benchmark.name,
+        ax_method=axes['ax'][0], ax_cells=axes['ax'][1],
+        par_method=axes['par'][0], par_cells=axes['par'][1],
+        rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
+        exact_name=reference,
+        unit=benchmark.unit_id,
+        which=benchmark.which,
+        incl_min_val=True,
+        transport_model=benchmark.transport_model,
+        ncomp=benchmark.n_comp,
+        nbound=benchmark.bound_states,
+        save_path_=None,
+        simulation_names=names,
+        save_names=None,
+        export_results=False,
+        **kwargs
+    )
+
+    group = method_name(benchmark, discretizations[0])
+    result_path = output_path / ('convergence_' + benchmark.name + '.json')
+
+    bench_func.write_meta_json(str(result_path), {
+        'name': 'convergence_' + benchmark.name,
+        'cadet_commit_last_run': commit_hash,
+    })
+
+    if benchmark.which == 'bulk':
+        prefix = ('bulk' if kwargs.get('time_point') is not None
+                  else 'bulk_slice_z' + str(kwargs.get('normed_coord')))
+        for component, component_table in table.items():
+            bench_func.write_result_json(
+                str(result_path), group, component_table.to_dict(orient='list'),
+                sub_group=prefix + '_component_%03d' % component, is_dict=True)
+    else:
+        bench_func.write_result_json(
+            str(result_path), group, table.to_dict(orient='list'),
+            sub_group='outlet', is_dict=True)
+
+    return result_path
