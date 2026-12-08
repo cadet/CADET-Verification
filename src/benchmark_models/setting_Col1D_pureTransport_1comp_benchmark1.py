@@ -50,6 +50,8 @@ import numpy as np
 from cadet import Cadet
 
 from src.utility.convergence import LGL_NodesWeights, generate_1D_name
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
 from src.benchmark_models.setting_Col1D_lin_1comp_benchmark1 import (
     get_column_geometry_configuration
 )
@@ -1005,3 +1007,50 @@ def create_convergence_object(
         model.save()
 
     return model
+
+
+ELEMENTS_PER_REFINEMENT = 8
+
+BULK = 'model/unit_001/discretization/'
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization.
+
+    The initial condition, the grid faces and the prescribed area and porosity
+    profiles are all evaluated on the grid, so the configuration is rebuilt
+    from scratch for every level rather than having its element count written
+    over. This is what the ``build(discretization)`` interface exists for; a
+    model whose structure does not follow the refinement needs none of it.
+    """
+
+    def value(key, default=None):
+        found = values_at(discretization, BULK + key)
+        return found[0] if found else default
+
+    if str(value('SPATIAL_METHOD', 'DG')).upper() == 'FV':
+        spatial_method_bulk = 0
+        n_elem = value('NCOL')
+    else:
+        spatial_method_bulk = value('POLYDEG')
+        n_elem = value('NELEM')
+
+    if n_elem is None or int(n_elem) % ELEMENTS_PER_REFINEMENT:
+        raise ValueError(
+            "This setting resolves its grid in multiples of "
+            + str(ELEMENTS_PER_REFINEMENT) + " elements, got " + repr(n_elem)
+        )
+
+    model_kwargs = dict(model_kwargs)
+    tolerance = values_at(discretization, 'solver/time_integrator/ABSTOL')
+
+    if tolerance:
+        model_kwargs.setdefault('idas_reftol', tolerance[0])
+
+    config = get_model(
+        spatial_method_bulk=spatial_method_bulk,
+        refinement=int(n_elem) // ELEMENTS_PER_REFINEMENT,
+        **model_kwargs
+    )
+
+    return apply_discretization(config, discretization)

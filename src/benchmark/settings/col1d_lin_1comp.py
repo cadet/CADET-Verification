@@ -116,56 +116,46 @@ def _register(setting_name, method, transport_model, model_kwargs,
 
 LRM = _register(
     'LRM_dynLin_1comp_benchmark1', 'DG', 'LRM',
-    model_kwargs=dict(spatial_method_bulk=POLYDEG,
-                      particle_type='EQUILIBRIUM_PARTICLE'),
+    model_kwargs=dict(particle_type='EQUILIBRIUM_PARTICLE'),
     baseline=baseline_dg(n_elem=1), refine=REFINE_BULK, n_levels=8)
 
 LRM_FV = _register(
     'LRM_dynLin_1comp_benchmark1', 'FV', 'LRM',
-    model_kwargs=dict(spatial_method_bulk=0,
-                      particle_type='EQUILIBRIUM_PARTICLE'),
+    model_kwargs=dict(particle_type='EQUILIBRIUM_PARTICLE'),
     baseline=baseline_fv(n_col=8), refine=REFINE_BULK_FV, n_levels=8)
 
 LRMP = _register(
     'LRMP_dynLin_1comp_benchmark1', 'DG', 'LRMP',
-    model_kwargs=dict(spatial_method_bulk=POLYDEG,
-                      particle_type='HOMOGENEOUS_PARTICLE'),
+    model_kwargs=dict(particle_type='HOMOGENEOUS_PARTICLE'),
     baseline=baseline_dg(n_elem=1), refine=REFINE_BULK, n_levels=9)
 
 LRMP_FV = _register(
     'LRMP_dynLin_1comp_benchmark1', 'FV', 'LRMP',
-    model_kwargs=dict(spatial_method_bulk=0,
-                      particle_type='HOMOGENEOUS_PARTICLE'),
+    model_kwargs=dict(particle_type='HOMOGENEOUS_PARTICLE'),
     baseline=baseline_fv(n_col=8), refine=REFINE_BULK_FV, n_levels=8)
 
 GRM = _register(
     'GRM_dynLin_1comp_benchmark1', 'DG', 'GRM',
-    model_kwargs=dict(spatial_method_bulk=POLYDEG,
-                      spatial_method_particle=POLYDEG,
-                      particle_type='GENERAL_RATE_PARTICLE'),
+    model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE'),
     baseline=baseline_dg(n_elem=8, par_n_elem=1),
     refine=REFINE_BULK_AND_PARTICLE, n_levels=5)
 
 GRM_FV = _register(
     'GRM_dynLin_1comp_benchmark1', 'FV', 'GRM',
-    model_kwargs=dict(spatial_method_bulk=0, spatial_method_particle=0,
-                      particle_type='GENERAL_RATE_PARTICLE'),
+    model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE'),
     baseline=baseline_fv(n_col=8, par_n_cells=1),
     refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=8)
 
 GRM_SURFACE_DIFFUSION = _register(
     'GRMsd_dynLin_1comp_benchmark1', 'DG', 'GRM',
-    model_kwargs=dict(spatial_method_bulk=POLYDEG,
-                      spatial_method_particle=POLYDEG,
-                      particle_type='GENERAL_RATE_PARTICLE',
+    model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE',
                       surface_diffusion=5E-11),
     baseline=baseline_dg(n_elem=8, par_n_elem=1),
     refine=REFINE_BULK_AND_PARTICLE, n_levels=5)
 
 GRM_SURFACE_DIFFUSION_FV = _register(
     'GRMsd_dynLin_1comp_benchmark1', 'FV', 'GRM',
-    model_kwargs=dict(spatial_method_bulk=0, spatial_method_particle=0,
-                      particle_type='GENERAL_RATE_PARTICLE',
+    model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE',
                       surface_diffusion=5E-11),
     baseline=baseline_fv(n_col=8, par_n_cells=1),
     refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=8)
