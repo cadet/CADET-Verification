@@ -7,5 +7,6 @@ workflow can name one without the entry point knowing about it.
 
 from src.benchmark.settings import col1d_lin_1comp
 from src.benchmark.settings import col1d_transport_geometries
+from src.benchmark.settings import grm2d_lin_1comp
 
-__all__ = ['col1d_lin_1comp', 'col1d_transport_geometries']
+__all__ = ['col1d_lin_1comp', 'col1d_transport_geometries', 'grm2d_lin_1comp']

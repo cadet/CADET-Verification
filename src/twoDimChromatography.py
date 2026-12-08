@@ -18,110 +18,21 @@ from pathlib import Path
 import src.utility.convergence as convergence
 import src.bench_configs as bench_configs
 import src.bench_func as bench_func
-from src.benchmark_models import settings_2Dchromatography
+from src.benchmark import legacy, registry
+from src.benchmark.settings import grm2d_lin_1comp
 
 
 # %% Reference data paths
-_reference_data_path_ = str(
-    Path(__file__).resolve().parent.parent / 'data' / 'CASEMA_reference'
-)
+_data_path_ = str(Path(__file__).resolve().parent.parent / 'data')
+_reference_data_path_ = str(Path(_data_path_) / 'CASEMA_reference')
 
 
-# %% We define multiple settings convering binding modes, surface diffusion and
-# multiple particle types. All settings consider three radial zones.
-# An analytical solution can be provided and the EOC is computed for three
-# radial zones. Ultimately, the discrete maximum norm of the zonal errors is
-# considered to compute the EOC.
-
-def get_settings(use_CASEMA_reference, small_test):
-    
-    def load_reference(filename):
-
-        return convergence.get_solution(
-            _reference_data_path_ + "/" + filename,
-            unit='unit_000',
-            which='outlet_port_' + str(0).zfill(3)
-        )
-    
-    return [
-        {  # PURE COLUMN TRANSPORT CASE
-            'film_diffusion': 0.0,
-            # 'col_dispersion_radial' : 0.0,
-            # If set to true, solution time 0.0 is ignored since its not computed by the analytical solution (CADET-Semi-Analytic)
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRM3Zone_noBnd_1Comp',
-            'par_method': 0,
-            'adsorption_model': 'NONE',
-            'surface_diffusion': 0.0,
-            'reference': load_reference('2DGRM3Zone_noBnd_1Comp.h5')
-        },
-        {  # 1parType, dynamic binding, no surface diffusion
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRM3Zone_dynLin_1Comp',
-            'par_method': 0,
-            'adsorption_model': 'LINEAR',
-            'adsorption.is_kinetic': 1,
-            'surface_diffusion': 0.0,
-            'reference': load_reference('2DGRM3Zone_dynLin_1Comp.h5')
-        },
-        {  # 1parType, dynamic binding, with surface diffusion
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRMsd3Zone_dynLin_1Comp',
-            'par_method': 0,
-            'adsorption_model': 'LINEAR',
-            'adsorption.is_kinetic': 1,
-            'surface_diffusion': 1e-11,
-            'reference': load_reference('2DGRMsd3Zone_dynLin_1Comp.h5')
-        },
-        {  # 1parType, req binding, no surface diffusion
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRM3Zone_reqLin_1Comp',
-            'par_method': 0,
-            'adsorption_model': 'LINEAR',
-            'adsorption.is_kinetic': 0,
-            'surface_diffusion': 0.0,
-            'init_cp': [0.0],
-            'init_cs': [0.0],
-            'reference': load_reference('2DGRM3Zone_reqLin_1Comp.h5')
-        },
-        {  # 1parType, req binding, with surface diffusion
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRMsd3Zone_reqLin_1Comp',
-            'par_method': 0,
-            'adsorption_model': 'LINEAR',
-            'adsorption.is_kinetic': 0,
-            'surface_diffusion': 1e-11,
-            'init_cp': [0.0],
-            'init_cs': [0.0],
-            'reference': load_reference('2DGRMsd3Zone_reqLin_1Comp.h5')
-        },
-        {  # 4parType:
-            'analytical_reference': use_CASEMA_reference,
-            'nRadialZones': 3,
-            'name': '2DGRM2parType3Zone_1Comp' if small_test else '2DGRM4parType3Zone_1Comp',
-            'par_method': 0,
-            'npartype': 2 if small_test else 4,
-            'par_type_volfrac': [0.5, 0.5] if small_test else [0.3, 0.35, 0.15, 0.2],
-            'par_radius': [45E-6, 75E-6] if small_test else [45E-6, 75E-6, 25E-6, 60E-6],
-            'par_porosity': [0.75, 0.7] if small_test else [0.75, 0.7, 0.8, 0.65],
-            'nbound': [1, 1] if small_test else [1, 1, 0, 1],
-            'init_cp': [0.0, 0.0] if small_test else [0.0, 0.0, 0.0, 0.0],
-            'init_cs': [0.0, 0.0] if small_test else [0.0, 0.0, 0.0, 0.0],
-            'film_diffusion': [6.9E-6, 6E-6] if small_test else [6.9E-6, 6E-6, 6.5E-6, 6.7E-6],
-            'pore_diffusion': [5E-11, 3E-11] if small_test else [6.07E-11, 5E-11, 3E-11, 4E-11],
-            'surface_diffusion': [5E-11, 0.0] if small_test else [1E-11, 5E-11, 0.0, 0.0],
-            'adsorption_model': ['LINEAR', 'LINEAR'] if small_test else ['LINEAR', 'LINEAR', 'NONE', 'LINEAR'],
-            'adsorption.is_kinetic': [0, 1] if small_test else [0, 1, 0, 0],
-            'adsorption.lin_ka': [35.5, 4.5] if small_test else [35.5, 4.5, 0, 0.25],
-            'adsorption.lin_kd': [1.0, 0.15] if small_test else [1.0, 0.15, 0, 1.0],
-            'reference': load_reference('2DGRM2parType3Zone_1Comp.h5' if small_test else '2DGRM4parType3Zone_1Comp.h5')
-        }
-    ]
+# The settings, covering binding modes, surface diffusion and multiple particle
+# types, all on three radial zones, are stated in
+# src/benchmark/settings/grm2d_lin_1comp.py, which registers one benchmark per
+# setting. An analytical solution is provided and the EOC is computed for three
+# radial zones; ultimately the discrete maximum norm of the zonal errors is
+# considered to compute the EOC, which is what this script does below.
 
 def GRM2D_linBnd_tests(
         n_jobs, small_test,
@@ -146,9 +57,10 @@ def GRM2D_linBnd_tests(
 
     # %% Define benchmarks
 
-    settings = get_settings(use_analytical_reference, small_test)
+    benchmarks = registry.select(grm2d_lin_1comp.registered_names(
+        small_test=small_test, at_outlet_units=use_analytical_reference))
 
-    n_settings = len(settings)
+    n_settings = len(benchmarks)
 
     cadet_configs = []
     config_names = []
@@ -165,74 +77,18 @@ def GRM2D_linBnd_tests(
     par_discs = []
     refinement_IDs = []
 
-    def GRM2D_FV_Benchmark(small_test=False, **kwargs):
-
-        nDisc = 4 if small_test else 5
-        nRadialZones = kwargs.get('nRadialZones', 3)
-
-        benchmark_config = {
-            'cadet_config_jsons': [
-                settings_2Dchromatography.GRM2D_linBnd_benchmark1(
-                    radNElem=nRadialZones,
-                    rad_inlet_profile=None,
-                    USE_MODIFIED_NEWTON=0, axMethod=0, **kwargs)
-            ],
-            'include_sens': [
-                False
-            ],
-            'ref_files': [
-                [kwargs.get('reference', None)]
-            ],
-            'refinement_ID': [
-                '000'
-            ],
-            'unit_IDs': [  # note that we consider radial zone 0
-                str(nRadialZones + 1 +
-                    0).zfill(3) if kwargs.get('analytical_reference', 0) else '000'
-            ],
-            'which': [
-                'outlet' if kwargs.get(
-                    'analytical_reference', 0) else 'radial_outlet'  # outlet_port_000
-            ],
-            'idas_abstol': [
-                [1e-10]
-            ],
-            'ax_methods': [
-                [0]
-            ],
-            'ax_discs': [
-                [bench_func.disc_list(4, nDisc)]
-            ],
-            'rad_methods': [
-                [0]
-            ],
-            'rad_discs': [
-                [bench_func.disc_list(nRadialZones, nDisc)]
-            ],
-            'par_methods': [
-                [0]
-            ],
-            'par_discs': [
-                [bench_func.disc_list(max(1, nRadialZones - 1), nDisc)]
-            ]
-        }
-
-        return benchmark_config
-
     # %% create benchmark configurations
 
-    for setting in settings:
-        addition = GRM2D_FV_Benchmark(small_test=small_test, **setting)
+    bench_configs.add_benchmark(
+        cadet_configs, include_sens, ref_files, unit_IDs, which,
+        ax_methods, ax_discs, rad_methods=rad_methods, rad_discs=rad_discs,
+        par_methods=par_methods, par_discs=par_discs,
+        idas_abstol=idas_abstol,
+        refinement_IDs=refinement_IDs,
+        addition=legacy.benchmark_config(
+            benchmarks, small_test=small_test, ref_filepath=_data_path_))
 
-        bench_configs.add_benchmark(
-            cadet_configs, include_sens, ref_files, unit_IDs, which,
-            ax_methods, ax_discs, rad_methods=rad_methods, rad_discs=rad_discs,
-            par_methods=par_methods, par_discs=par_discs,
-            idas_abstol=idas_abstol,
-            refinement_IDs=refinement_IDs,
-            addition=addition)
-
-        config_names.extend([setting['name']])
+    config_names.extend(benchmark.setting for benchmark in benchmarks)
 
     # %% Run convergence analysis
 
@@ -276,12 +132,12 @@ def GRM2D_linBnd_tests(
                 print(f"An error occurred: {e}")
 
         # save old results under new name for corresponding port
-        for idx in range(len(settings)):
+        for idx in range(n_settings):
 
             old_name = str(output_path) + '/convergence_' + \
-                settings[idx]['name'] + '.json'
+                config_names[idx] + '.json'
             new_name = str(output_path) + '/convergence_' + 'port' + \
-                str(0).zfill(3) + '_' + settings[idx]['name'] + '.json'
+                str(0).zfill(3) + '_' + config_names[idx] + '.json'
             rename_json_file(old_name, new_name)
 
         for target_zone in range(1, nRadialZones):
@@ -324,31 +180,31 @@ def GRM2D_linBnd_tests(
 
             # save new results under new name for corresponding port
 
-            for idx in range(len(settings)):
+            for idx in range(n_settings):
 
                 old_name = str(output_path) + '/convergence_' + \
-                    settings[idx]['name'] + '.json'
+                    config_names[idx] + '.json'
                 new_name = str(output_path) + '/convergence_' + 'port' + \
                     str(target_zone).zfill(3) + '_' + \
-                    settings[idx]['name'] + '.json'
+                    config_names[idx] + '.json'
                 rename_json_file(old_name, new_name)
 
         # Calculate Discrete Maximum Norm over all radial zones
 
-        for idx in range(len(settings)):
+        for idx in range(n_settings):
 
             # create target file based off the first file
             target_name = str(output_path) + '/convergence_' + \
-                settings[idx]['name'] + '.json'
+                config_names[idx] + '.json'
             copy_name = str(output_path) + '/convergence_' + \
-                'port000_' + settings[idx]['name'] + '.json'
+                'port000_' + config_names[idx] + '.json'
             copy_json_file(copy_name, target_name)
 
             for target_zone in range(nRadialZones):
 
                 file_name = str(output_path) + '/convergence_' + 'port' + \
                     str(target_zone).zfill(3) + '_' + \
-                    settings[idx]['name'] + '.json'
+                    config_names[idx] + '.json'
 
                 with open(file_name, "r") as file:
                     data = json.load(file)
@@ -390,6 +246,6 @@ def GRM2D_linBnd_tests(
                 # Write with pretty formatting
                 json.dump(target_data, file, indent=4)
                 new_name = str(output_path) + '/convergence_portsMaxNorm_' + \
-                    settings[idx]['name'] + '.json'
+                    config_names[idx] + '.json'
                 rename_json_file(target_name, new_name)
 
