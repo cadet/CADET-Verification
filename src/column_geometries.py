@@ -23,61 +23,14 @@ import src.utility.convergence as convergence
 from src import analytical
 from src import bench_configs
 from src import bench_func
+from src.benchmark import legacy, registry
+from src.benchmark.settings import col1d_transport_geometries
 
 
-# Pure transport settings: setting name, geometry, advection, dispersion, spatial
-# methods (None uses the default FV and DG degrees one to four), CADET reference.
-#
-# The CADET reference is the file name of a stored solution in the reference data
-# directory, see src/geometry_references.py. It is only consulted for a setting that
-# has no analytical solution, which here is the smoothly varying cross section, whose
-# sine area profile no closed form covers. None means that the setting brings no
-# reference of its own, upon which the EOC test falls back to using the finest
-# resolution of the sweep as its reference.
-#
-# The smoothly varying cross section is prescribed at the DG nodes and therefore has
-# no FV variant, so it is restricted to the DG degrees.
-_TRANSPORT_SETTINGS_ = [
-    ('radialAdvDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', True, False, None,
-     None),
-    ('radialDispDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', False, True, None,
-     None),
-    ('radialDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', True, True, None,
-     None),
-    ('frustumAdvDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', True, False, None,
-     None),
-    ('frustumDispDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', False, True, None,
-     None),
-    ('frustumDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', True, True, None,
-     None),
-    ('smoothlyVaryingAdvDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', True, False, [1, 2, 3, 4],
-     'smoothlyVaryingAdvDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
-    ('smoothlyVaryingDispDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', False, True, [1, 2, 3, 4],
-     'smoothlyVaryingDispDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
-    ('smoothlyVaryingDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', True, True, [1, 2, 3, 4],
-     'smoothlyVaryingDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
-]
-
-# A packing that varies along the flow path, once run through GEOMETRY = SMOOTHLY_VARYING,
-# and once on the analytic axial flow cylinder where its passed as nodal values to COL_POROSITY,
-# Both have to converge at the order.
-_VARYING_POROSITY_SETTINGS_ = [
-    ('varyingPorositySmoothlyVaryingDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', [4],
-     None),
-    ('varyingPorosityCylinderDPFR_1comp_benchmark1', 'AXIAL_FLOW_CYLINDER', [4],
-     None),
-]
-
-# Linear binding LRMP settings: setting name, geometry, CADET reference. No analytical
-# solution exists with particles, so these have no analytical reference to fall back on.
-_LRMP_SETTINGS_ = [
-    ('radialLRMP_dynLin_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', None),
-    ('frustumLRMP_dynLin_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', None),
-]
-
-# Solution time at which the bulk error norms are evaluated. The bulk state is written
-# only at these times, so the time index used below refers to this list.
-_USER_SOLUTION_TIMES_UNIT_STATE_ = [5.0]
+# The settings themselves, and the reference and the spatial methods of each,
+# are stated in src/benchmark/settings/col1d_transport_geometries.py, which
+# registers one benchmark per setting and method. This script selects them and
+# runs them.
 
 
 def geometry_tests(n_jobs, small_test, output_path, cadet_path,
@@ -101,7 +54,8 @@ def geometry_tests(n_jobs, small_test, output_path, cadet_path,
         together with the reference it is measured against. Rebuilding them is an act
         of maintenance rather than part of running the study, and its result belongs
         in a commit of its own. The CADET references are never computed here at all;
-        each setting names the stored file it uses, see _TRANSPORT_SETTINGS_.
+        each setting names the stored file it uses, see
+        src/benchmark/settings/col1d_transport_geometries.py.
     delete_h5_files : bool
         Delete the simulation files after the analysis.
     """
@@ -119,7 +73,7 @@ def geometry_tests(n_jobs, small_test, output_path, cadet_path,
     if regenerate_references:
         analytical.generate_geometry_references(
             output_dir=str(Path(reference_data_path) / 'CADET-Verification_reference'),
-            user_solution_times_unit_state=_USER_SOLUTION_TIMES_UNIT_STATE_,
+            user_solution_times_unit_state=col1d_transport_geometries.SOLUTION_TIMES,
         )
 
     cadet_configs = []
@@ -143,51 +97,9 @@ def geometry_tests(n_jobs, small_test, output_path, cadet_path,
             disc_refinement_functions=disc_refinement_functions,
             )
 
-    for (setting_name, geometry, advection, dispersion, methods,
-         cadet_reference) in _TRANSPORT_SETTINGS_:
-
-        model_kwargs = {
-            'advection': advection,
-            'dispersion': dispersion,
-            'column_geometry': geometry,
-            # further options of the setting are 'weno_order' and 'grid_type', the
-            # latter being 'equidistant' or 'equivolume'
-            }
-        if methods is not None:
-            model_kwargs['ax_methods'] = list(methods)
-
-        add(bench_configs.paper_geometry_transport_benchmark(
-            setting_name=setting_name,
-            small_test=small_test, ref_filepath=reference_data_path,
-            cadet_reference=cadet_reference,
-            user_solution_times_unit_state=_USER_SOLUTION_TIMES_UNIT_STATE_,
-            **model_kwargs
-            ))
-
-    for (setting_name, geometry, methods,
-         cadet_reference) in _VARYING_POROSITY_SETTINGS_:
-
-        add(bench_configs.paper_geometry_transport_benchmark(
-            setting_name=setting_name,
-            small_test=small_test, ref_filepath=reference_data_path,
-            cadet_reference=cadet_reference,
-            user_solution_times_unit_state=_USER_SOLUTION_TIMES_UNIT_STATE_,
-            advection=True,
-            dispersion=True,
-            column_geometry=geometry,
-            varying_porosity=True,
-            ax_methods=list(methods),
-            ))
-
-    for setting_name, geometry, cadet_reference in _LRMP_SETTINGS_:
-
-        add(bench_configs.paper_geometry_LRMPdynLin_benchmark(
-            setting_name=setting_name,
-            small_test=small_test, ref_filepath=reference_data_path,
-            cadet_reference=cadet_reference,
-            user_solution_times_unit_state=_USER_SOLUTION_TIMES_UNIT_STATE_,
-            **{'column_geometry': geometry}
-            ))
+    add(legacy.benchmark_config(
+        registry.select(col1d_transport_geometries.registered_names()),
+        small_test=small_test, ref_filepath=reference_data_path))
 
     bench_func.run_convergence_analysis(
         output_path=output_path / "transport",
