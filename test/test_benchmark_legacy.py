@@ -7,9 +7,9 @@ from src.benchmark import legacy, registry, settings  # noqa: F401
 
 
 ROWS = ('cadet_config_jsons', 'cadet_config_names', 'include_sens',
-        'ref_files', 'unit_IDs', 'which', 'idas_abstol',
+        'ref_files', 'unit_IDs', 'refinement_ID', 'which', 'idas_abstol',
         'ax_methods', 'ax_discs', 'par_methods', 'par_discs',
-        'disc_refinement_functions')
+        'rad_methods', 'rad_discs', 'disc_refinement_functions')
 
 
 @pytest.fixture
