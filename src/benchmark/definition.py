@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+"""What a benchmark is, independently of how it is run.
+
+A benchmark of this repository is four things: a model, a discretization, a rule
+for refining that discretization, and what the result is compared against. They
+have so far been carried together in one dictionary per group of settings, with
+one list per discretization axis (``ax_methods``, ``ax_discs``, ``par_methods``,
+``par_discs``, ``rad_methods``, ``rad_discs``) held in parallel to the list of
+models. A benchmark is therefore tied to the discretization axes that happened
+to exist when it was written, and adding an axis means touching every runner
+that passes the lists along.
+
+Here the four are separate:
+
+- the model carries no discretization at all,
+- the baseline carries *every* discretization value, not only the refined one,
+  so that a changed default in CADET-Core cannot silently move a published
+  convergence curve,
+- the refinement is a function of the level, so an axis is a dictionary key
+  rather than a parameter of every signature in the call chain,
+- the reference is stated, with ``None`` meaning the finest level.
+"""
+
+from dataclasses import dataclass, field
+import re
+from typing import Any, Callable, Mapping, Optional
+
+
+Discretization = dict
+"""A complete discretization, addressed the way CADET's input tree is.
+
+Keys are the groups and fields of one unit, nested as in the h5 file, for
+instance ``{'unit_001': {'discretization': {'NELEM': 8, ...}}}``. Nothing here
+knows what any of them mean, which is what keeps a new axis from reaching the
+runner.
+"""
+
+Refinement = Callable[[Discretization, int], Discretization]
+"""Maps a baseline and a level index to the discretization of that level.
+
+Pure: it returns a new discretization and leaves the baseline untouched.
+"""
+
+Variant = Callable[[Discretization], Discretization]
+"""Maps a discretization to the one of a compared series.
+
+The same shape as a refinement step, so that comparing two linear solvers and
+comparing two particle discretizations are the same mechanism.
+"""
+
+
+_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
+
+
+@dataclass(frozen=True)
+class Benchmark:
+    """One benchmark, selectable by name from a workflow.
+
+    Parameters
+    ----------
+    name : str
+        Identifies the benchmark in a workflow input, in the convergence json
+        and in the simulation file names, so it is restricted to the characters
+        a file name and a GitHub artifact name both accept.
+    model : Any
+        Provides ``build(discretization, **model_kwargs)``, returning a CADET
+        configuration. A model whose structure depends on the refinement, such
+        as a nodal initial condition or a connections matrix that follows the
+        radial discretization, implements this itself; every other model uses
+        the default implementation.
+    baseline : Discretization
+        Every discretization value of the coarsest level.
+    refine : Refinement
+        How the discretization changes from level to level.
+    n_levels : int
+        Number of refinement levels of a full run.
+    reference : str or None
+        Path of the reference solution, relative to the data directory. ``None``
+        takes the finest level as the reference and drops it from the EOC, which
+        then costs one level.
+    model_kwargs : Mapping
+        Passed to ``model.build``.
+    n_levels_small : int
+        Number of levels of a ``small_test`` run. A level count is not something
+        anyone should have to remember per benchmark, so the run picks between
+        the two with one flag rather than taking a count.
+    which : str
+        Solution the error is computed on, ``'outlet'`` or ``'bulk'``.
+    unit_id : str
+        Unit the refinement applies to.
+    include_sens : bool
+        Whether the sensitivities of the configuration are run and compared.
+    """
+
+    name: str
+    model: Any
+    baseline: Discretization
+    refine: Refinement
+    n_levels: int
+    reference: Optional[str]
+    model_kwargs: Mapping[str, Any] = field(default_factory=dict)
+    n_levels_small: int = 3
+    which: str = 'outlet'
+    unit_id: str = '001'
+    include_sens: bool = False
+
+    def __post_init__(self):
+
+        if not _NAME.match(self.name or ''):
+            raise ValueError(
+                "A benchmark name must be alphanumeric, with dots, dashes and "
+                "underscores, and must not start with a separator, got "
+                + repr(self.name)
+            )
+
+        if not isinstance(self.baseline, dict) or not self.baseline:
+            raise ValueError(
+                "Benchmark " + self.name + " needs a baseline discretization"
+            )
+
+        if not callable(self.refine):
+            raise ValueError(
+                "Benchmark " + self.name + " needs a callable refinement"
+            )
+
+        if self.which not in ('outlet', 'bulk'):
+            raise ValueError(
+                "Benchmark " + self.name + " has an unknown solution type "
+                + repr(self.which)
+            )
+
+        minimum = 3 if self.uses_finest_as_reference else 2
+
+        for attribute in ('n_levels', 'n_levels_small'):
+            levels = getattr(self, attribute)
+            if not isinstance(levels, int) or levels < minimum:
+                raise ValueError(
+                    "Benchmark " + self.name + " needs at least "
+                    + str(minimum) + " levels in " + attribute
+                    + (" to compute an order of convergence against its own "
+                       "finest level" if self.uses_finest_as_reference
+                       else " to compute an order of convergence")
+                    + ", got " + repr(levels)
+                )
+
+        if self.n_levels_small > self.n_levels:
+            raise ValueError(
+                "Benchmark " + self.name + " has a small run of "
+                + str(self.n_levels_small) + " levels, which is longer than its "
+                "full run of " + str(self.n_levels)
+            )
+
+    @property
+    def uses_finest_as_reference(self) -> bool:
+        """Whether the finest level serves as the reference and leaves the EOC."""
+
+        return self.reference is None
+
+    def levels(self, small_test: bool = False) -> int:
+        """Number of refinement levels of a full or a reduced run."""
+
+        return self.n_levels_small if small_test else self.n_levels
