@@ -129,3 +129,22 @@ def test_a_benchmark_does_not_change_after_construction():
 
     with pytest.raises(Exception):
         benchmark.n_levels = 4
+
+
+def test_the_setting_defaults_to_the_name():
+
+    assert make().setting == 'Col1D_dynLin_1comp_DG'
+
+
+def test_several_benchmarks_can_share_a_setting():
+
+    dg = make(name='Col1D_dynLin_1comp_DG', setting_name='Col1D_dynLin_1comp')
+    fv = make(name='Col1D_dynLin_1comp_FV', setting_name='Col1D_dynLin_1comp')
+
+    assert dg.setting == fv.setting == 'Col1D_dynLin_1comp'
+
+
+def test_the_setting_name_is_checked():
+
+    with pytest.raises(ValueError, match='setting name'):
+        make(setting_name='_leading_separator')

@@ -55,7 +55,7 @@ def simulation(benchmark, discretization, output_path, variant_name='',
         config['input'].pop('sensitivity')
 
     name = simulation_name(
-        benchmark.name, discretization, variant=variant_name,
+        benchmark.setting, discretization, variant=variant_name,
         unit_id=benchmark.unit_id, disambiguate=disambiguate)
 
     if name is None:
@@ -186,7 +186,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     table = convergence.recalculate_results(
         file_path=str(output_path) + '/',
-        model=benchmark.name,
+        model=benchmark.setting,
         ax_method=axes['ax'][0], ax_cells=axes['ax'][1],
         par_method=axes['par'][0], par_cells=axes['par'][1],
         rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
@@ -205,10 +205,10 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     )
 
     group = method_name(benchmark, discretizations[0])
-    result_path = output_path / ('convergence_' + benchmark.name + '.json')
+    result_path = output_path / ('convergence_' + benchmark.setting + '.json')
 
     bench_func.write_meta_json(str(result_path), {
-        'name': 'convergence_' + benchmark.name,
+        'name': 'convergence_' + benchmark.setting,
         'cadet_commit_last_run': commit_hash,
     })
 

@@ -18,10 +18,10 @@ AXIAL = 'model/unit_001/discretization/NELEM'
 PARTICLE = 'model/unit_001/particle_type_*/discretization/PAR_NELEM'
 
 EXPECTED = {
-    'LRM_dynLin_1comp_benchmark1': ([1, 2, 4, 8, 16, 32, 64, 128], None),
-    'LRMP_dynLin_1comp_benchmark1': ([1, 2, 4, 8, 16, 32, 64, 128, 256], None),
-    'GRM_dynLin_1comp_benchmark1': ([8, 16, 32, 64, 128], [1, 2, 4, 8, 16]),
-    'GRMsd_dynLin_1comp_benchmark1': ([8, 16, 32, 64, 128], [1, 2, 4, 8, 16]),
+    'LRM_dynLin_1comp_benchmark1_DG': ([1, 2, 4, 8, 16, 32, 64, 128], None),
+    'LRMP_dynLin_1comp_benchmark1_DG': ([1, 2, 4, 8, 16, 32, 64, 128, 256], None),
+    'GRM_dynLin_1comp_benchmark1_DG': ([8, 16, 32, 64, 128], [1, 2, 4, 8, 16]),
+    'GRMsd_dynLin_1comp_benchmark1_DG': ([8, 16, 32, 64, 128], [1, 2, 4, 8, 16]),
 }
 
 
@@ -39,24 +39,31 @@ def test_the_refinement_matches_the_established_one(name):
         assert [values_at(d, PARTICLE)[0] for d in levels] == expected_particle
 
 
+@pytest.mark.parametrize('name', sorted(EXPECTED))
+def test_the_setting_is_the_name_without_the_method(name):
+
+    assert registry.get(name).setting == name[:-len('_DG')]
+
+
 @pytest.mark.parametrize('name, expected', [
-    ('LRM_dynLin_1comp_benchmark1',
+    ('LRM_dynLin_1comp_benchmark1_DG',
      'LRM_dynLin_1comp_benchmark1_DG_P3Z1.h5'),
-    ('GRM_dynLin_1comp_benchmark1',
+    ('GRM_dynLin_1comp_benchmark1_DG',
      'GRM_dynLin_1comp_benchmark1_cDG_P3Z8_GSM_parP3parZ1.h5'),
 ])
 def test_the_coarsest_simulation_keeps_its_name(name, expected):
 
-    coarsest = resolved_levels(registry.get(name))[0]
+    benchmark = registry.get(name)
+    coarsest = resolved_levels(benchmark)[0]
 
-    assert simulation_name(name, coarsest) == expected
+    assert simulation_name(benchmark.setting, coarsest) == expected
 
 
 @pytest.mark.parametrize('name, expected', [
-    ('LRM_dynLin_1comp_benchmark1', 'DG_P3'),
-    ('LRMP_dynLin_1comp_benchmark1', 'DG_P3'),
-    ('GRM_dynLin_1comp_benchmark1', 'DG_P3parP3nonEq'),
-    ('GRMsd_dynLin_1comp_benchmark1', 'DG_P3parP3nonEq'),
+    ('LRM_dynLin_1comp_benchmark1_DG', 'DG_P3'),
+    ('LRMP_dynLin_1comp_benchmark1_DG', 'DG_P3'),
+    ('GRM_dynLin_1comp_benchmark1_DG', 'DG_P3parP3nonEq'),
+    ('GRMsd_dynLin_1comp_benchmark1_DG', 'DG_P3parP3nonEq'),
 ])
 def test_the_convergence_group_keeps_its_name(name, expected):
 
