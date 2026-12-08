@@ -15,6 +15,8 @@ import copy
 from cadet import Cadet
 
 from src.utility import convergence
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
 
 # =============================================================================
 # Definition of helper functions
@@ -476,3 +478,51 @@ def GRM2D_linBnd_benchmark1(
             plt.ylabel(r'$concentration~/~mol \cdot L^{-1} $')
 
         return model
+
+
+COLUMN = 'model/unit_000/discretization/'
+PARTICLE = 'model/unit_000/particle_type_*/discretization/'
+
+
+def _resolution(discretization, path, degree_key, cell_keys):
+    """The method and the resolution a discretization group states."""
+
+    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
+    is_fv = spatial_method and str(spatial_method[0]).upper() == 'FV'
+
+    method = 0 if is_fv else values_at(discretization, path + degree_key)[0]
+
+    for key in cell_keys:
+        cells = values_at(discretization, path + key)
+        if cells:
+            return method, cells[0]
+
+    raise KeyError(
+        "The discretization states no resolution at " + path
+        + ", expected one of " + ", ".join(cell_keys)
+    )
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization.
+
+    The radial resolution decides how many ports the column has, and with them
+    the inlet units and the connections matrix, so a 2D column is rebuilt for
+    every level rather than rewired after the fact.
+    """
+
+    ax_method, ax_cells = _resolution(
+        discretization, COLUMN, 'AX_POLYDEG', ('NCOL', 'AX_NELEM'))
+    rad_method, rad_cells = _resolution(
+        discretization, COLUMN, 'RAD_POLYDEG', ('NRAD', 'RAD_NELEM'))
+    par_method, par_cells = _resolution(
+        discretization, PARTICLE, 'PAR_POLYDEG', ('NCELLS', 'PAR_NELEM'))
+
+    config = GRM2D_linBnd_benchmark1(
+        axMethod=ax_method, axNElem=ax_cells,
+        radMethod=rad_method, radNElem=rad_cells,
+        parMethod=par_method, parNElem=par_cells,
+        **model_kwargs
+    )
+
+    return apply_discretization(config, discretization)
