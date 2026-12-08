@@ -293,11 +293,15 @@ def run_build(method, name, output_path, cadet_path, n_reruns, small_test, varia
 
 
 def run_setting(method, name, output_path, builds, versions, n_reruns, small_test,
-                variants):
+                variants, delete_h5_files=True):
     """Measures every series of one setting with every build.
 
     Each build writes into its own directory, so that builds do not overwrite each
     other's simulation files and each one is rerun with the binary that produced it.
+
+    The simulation files of a build are no longer read once it has been analyzed,
+    so they are dropped right there unless they are asked for. A benchmark writes
+    one set per build and series, which is where the disk goes.
     """
 
     json_paths = {}
@@ -320,6 +324,9 @@ def run_setting(method, name, output_path, builds, versions, n_reruns, small_tes
         for variant, path in build_jsons.items():
             json_paths[(label, variant)] = path
             configs[(label, variant)] = build_configs[variant]
+
+        if delete_h5_files:
+            convergence.delete_h5_files(str(Path(output_path) / label))
 
     write_metadata(name, versions, configs, json_paths, output_path, n_reruns)
 
@@ -477,6 +484,11 @@ def small_test(request):
 
 
 @pytest.fixture
+def delete_h5_files(request):
+    return request.config.getoption("--delete-h5-files")
+
+
+@pytest.fixture
 def commit_message(request):
     return request.config.getoption("--commit-message")
 
@@ -500,7 +512,8 @@ def branch_name(request):
 
 def test_linear_solver_benchmark(
     benchmark_method, benchmark_settings, benchmark_variants, cadet_paths,
-    n_reruns, small_test, commit_message, rdm_debug_mode, branch_name, rdm_push
+    n_reruns, small_test, delete_h5_files, commit_message, rdm_debug_mode,
+    branch_name, rdm_push
 ):
 
     sys.path.append(str(Path(".")))
@@ -547,6 +560,7 @@ def test_linear_solver_benchmark(
                 n_reruns=n_reruns,
                 small_test=small_test,
                 variants=variants,
+                delete_h5_files=delete_h5_files,
             )
 
             plot_setting(name, json_paths, output_path)
