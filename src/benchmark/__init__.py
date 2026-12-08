@@ -9,6 +9,7 @@ from src.benchmark.definition import (
 )
 from src.benchmark.naming import (
     discretization_axes,
+    discretization_digest,
     name_from_axes,
     simulation_name,
 )
@@ -19,6 +20,7 @@ __all__ = [
     'Refinement',
     'Variant',
     'discretization_axes',
+    'discretization_digest',
     'name_from_axes',
     'simulation_name',
 ]

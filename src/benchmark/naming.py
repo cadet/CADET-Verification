@@ -12,7 +12,26 @@ name looks like does not change: the encoding is still the one of
 ``convergence.generate_*_name``, which this reads the arguments for.
 """
 
+import hashlib
+import json
 import re
+
+
+def discretization_digest(discretization, length=8):
+    """A short, stable digest of a complete discretization.
+
+    The encoded part of a name shows the axes that are refined and nothing else,
+    so two levels that differ only in a value the encoding does not carry, such
+    as a time integration tolerance or an integration rule, are written to the
+    same file. The digest separates them without putting every key in the name.
+
+    Stable across runs and across key order, so that a rerun finds the file a
+    previous run wrote.
+    """
+
+    canonical = json.dumps(discretization, sort_keys=True, default=repr)
+
+    return hashlib.sha1(canonical.encode('utf-8')).hexdigest()[:length]
 
 
 def _convergence():
@@ -141,7 +160,7 @@ def name_from_axes(prefix, axial=None, par=None, radial=None, suffix='.h5'):
 
 
 def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
-                    particle_type='000', suffix='.h5'):
+                    particle_type='000', suffix='.h5', disambiguate=False):
     """Name of the simulation file of one resolved discretization.
 
     Deterministic, so that a rerun finds the file a previous run wrote, and
@@ -163,6 +182,9 @@ def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
         Particle type the name is derived from.
     suffix : str
         File name suffix, including the file type.
+    disambiguate : bool
+        Append a digest of the whole discretization, so that two levels which
+        differ only in a value the encoding does not carry do not collide.
 
     Returns
     -------
@@ -171,6 +193,9 @@ def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
     """
 
     prefix = benchmark_name + '_' + variant if variant else benchmark_name
+
+    if disambiguate:
+        prefix = prefix + '_' + discretization_digest(discretization)
 
     axes = discretization_axes(discretization, unit_id, particle_type)
     axial = axes['ax']
