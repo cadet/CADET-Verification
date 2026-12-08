@@ -54,8 +54,11 @@ def simulation(benchmark, discretization, output_path, variant_name='',
         config = copy.deepcopy(config)
         config['input'].pop('sensitivity')
 
+    # Named after the configuration rather than after the discretization it was
+    # resolved from: a model that derives discretization values, such as the
+    # operator variant a geometry needs, settles them only here.
     name = simulation_name(
-        benchmark.setting, discretization, variant=variant_name,
+        benchmark.setting, config['input'], variant=variant_name,
         unit_id=benchmark.unit_id, disambiguate=disambiguate)
 
     if name is None:
@@ -94,7 +97,11 @@ def refinement_axes(benchmark, discretizations):
 
 
 def method_name(benchmark, discretization):
-    """The key a series is written under in the convergence json."""
+    """The key a series is written under in the convergence json.
+
+    Read off what was simulated: the operator variant and the grid faces that
+    decide the key are settled by the model, not by the refinement.
+    """
 
     bulk, particle = unit_discretization(discretization, benchmark.unit_id)
     name = convergence.generate_bulkDisc_name(bulk)
@@ -208,7 +215,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
         **kwargs
     )
 
-    group = method_name(benchmark, discretizations[0])
+    group = method_name(benchmark, models[0].root['input'])
     result_path = output_path / ('convergence_' + benchmark.setting + '.json')
 
     bench_func.write_meta_json(str(result_path), {
