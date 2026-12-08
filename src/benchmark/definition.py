@@ -79,13 +79,17 @@ class Benchmark:
         How the discretization changes from level to level.
     n_levels : int
         Number of refinement levels of a full run.
-    reference : str or None
-        Path of the reference solution, relative to the data directory. It is
-        a path rather than a loaded solution so that a benchmark can be defined
-        and listed without a CADET installation, which is what lets a workflow
-        enumerate its jobs before it builds anything. ``None`` takes the finest
-        level as the reference and drops it from the convergence table, which
-        is why that case costs one level.
+    reference : str, callable or None
+        The reference solution: a path relative to the data directory, or a
+        callable taking that directory and returning a loaded solution or
+        ``None``. It is one of those rather than a loaded solution so that a
+        benchmark can be defined and listed without a CADET installation, which
+        is what lets a workflow enumerate its jobs before it builds anything.
+        A callable covers a setting whose reference is looked up rather than
+        named, such as one analytical solution serving every method of a
+        geometry. ``None``, and a callable that resolves to ``None``, take the
+        finest level as the reference and drop it from the convergence table,
+        which is why that case costs one level.
     transport_model : str
         Which transport model the error is computed for. Stated rather than
         read out of the name: post-processing recovers it with a regular
@@ -206,9 +210,13 @@ class Benchmark:
 
     @property
     def uses_finest_as_reference(self) -> bool:
-        """Whether the finest level serves as the reference and leaves the EOC."""
+        """Whether the finest level may serve as the reference and leave the EOC.
 
-        return self.reference is None
+        A looked up reference is only known once the data directory is at hand,
+        so a benchmark that looks one up has to be able to afford the level.
+        """
+
+        return self.reference is None or callable(self.reference)
 
     @property
     def bound_states(self) -> int:
