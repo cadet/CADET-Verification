@@ -202,40 +202,26 @@ def run_benchmark(
     return results
 
 
+LIN_1COMP_FV_BENCHMARKS = [
+    'LRM_dynLin_1comp_benchmark1_FV',
+    'LRMP_dynLin_1comp_benchmark1_FV',
+    'GRM_dynLin_1comp_benchmark1_FV',
+    'GRMsd_dynLin_1comp_benchmark1_FV',
+]
+
+
 def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=None):
 
     # Load analytical references for linear 1-component benchmarks
     if ref_filepath is not None:
-        ref_LRM = convergence.get_solution(ref_filepath+'/CASEMA_reference/LRM_dynLin_1comp_benchmark1.h5')
-        ref_LRMP = convergence.get_solution(ref_filepath+'/CASEMA_reference/LRMP_dynLin_1comp_benchmark1.h5')
-        ref_GRM = convergence.get_solution(ref_filepath+'/CASEMA_reference/GRM_dynLin_1comp_benchmark1.h5')
-        ref_GRMsd = convergence.get_solution(ref_filepath+'/CASEMA_reference/GRMsd_dynLin_1comp_benchmark1.h5')
         ref_LRMlangmuir = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/LRM_lang_2comp_benchmark1.h5')
     else:
-        ref_LRM = None
-        ref_LRMP = None
-        ref_GRM = None
-        ref_GRMsd = None
         ref_LRMlangmuir = None
 
-    n_settings = 9
+    n_settings = 5
 
     benchmark_config = {
         'cadet_config_jsons': [
-            setting_Col1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, particle_type='EQUILIBRIUM_PARTICLE'
-                ),
-            setting_Col1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, particle_type='HOMOGENEOUS_PARTICLE'
-                ),
-            setting_Col1D_lin_1comp_benchmark1.get_model(
-               spatial_method_bulk=0, spatial_method_particle=0,
-               particle_type='GENERAL_RATE_PARTICLE'
-               ),
-            setting_Col1D_lin_1comp_benchmark1.get_model(
-               spatial_method_bulk=0, spatial_method_particle=0,
-               particle_type='GENERAL_RATE_PARTICLE', surface_diffusion=5E-11
-               ),
             setting_Col1D_SMA_4comp_LWE_benchmark1.get_model(
                 spatial_method_bulk=0, particle_type='EQUILIBRIUM_PARTICLE'
                 ),
@@ -270,10 +256,6 @@ def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=
                 )
         ],
         'cadet_config_names': [
-            'LRM_dynLin_1comp_benchmark1',
-            'LRMP_dynLin_1comp_benchmark1',
-            'GRM_dynLin_1comp_benchmark1',
-            'GRMsd_dynLin_1comp_benchmark1',
             'LRM_reqSMA_4comp_benchmark1',
             'LRMP_reqSMA_4comp_benchmark1',
             'GRM_reqSMA_4comp_benchmark1',
@@ -283,26 +265,21 @@ def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=
         ],
         'include_sens': [True] * n_settings if sensitivities else [False] * n_settings,
         'ref_files': [
-            [ref_LRM], [ref_LRMP], [ref_GRM], [ref_GRMsd],
             [None], [None], [None], [None], [ref_LRMlangmuir]
         ],
         'unit_IDs': [
-            '001', '001', '001', '001', '000', '000', '000', '001', '001'
+            '000', '000', '000', '001', '001'
         ],
         'which': [
-            'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet'
+            'outlet', 'outlet', 'outlet', 'outlet', 'outlet'
         ],
         'idas_abstol': [
-            [1e-12], [1e-12], [1e-12], [1e-12], [1e-10], [1e-10], [1e-8], [1e-6], [1e-8]
+            [1e-10], [1e-10], [1e-8], [1e-6], [1e-8]
         ],
         'ax_methods': [
-            [0], [0], [0], [0], [0], [0], [0], [0], [0]
+            [0], [0], [0], [0], [0]
         ],
         'ax_discs': [
-            [bench_func.disc_list(8, 8 if not small_test else 3)],
-            [bench_func.disc_list(8, 8 if not small_test else 3)],
-            [bench_func.disc_list(8, 8 if not small_test else 3)],
-            [bench_func.disc_list(8, 8 if not small_test else 3)],
             [bench_func.disc_list(8, 6 if not small_test else 3)],
             [bench_func.disc_list(8, 6 if not small_test else 3)],
             [bench_func.disc_list(8, 6 if not small_test else 3)],
@@ -310,13 +287,9 @@ def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=
             [bench_func.disc_list(32, 9 if not small_test else 3)]
         ],
         'par_methods': [
-            [None], [None], [0], [0], [None], [None], [0], [0], [None]
+            [None], [None], [0], [0], [None]
         ],
         'par_discs': [
-            [None],
-            [None],
-            [bench_func.disc_list(1, 8 if not small_test else 3)],
-            [bench_func.disc_list(1, 8 if not small_test else 3)],
             [None],
             [None],
             [bench_func.disc_list(1, 6 if not small_test else 3)],
@@ -328,7 +301,12 @@ def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=
             ]
     }
 
-    return benchmark_config
+    return legacy.extend(
+        legacy.benchmark_config(
+            [registry.get(name) for name in LIN_1COMP_FV_BENCHMARKS],
+            small_test=small_test, ref_filepath=ref_filepath,
+            include_sens=sensitivities),
+        benchmark_config)
 
 
 LIN_1COMP_DG_BENCHMARKS = [
