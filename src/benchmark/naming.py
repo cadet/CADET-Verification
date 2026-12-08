@@ -14,7 +14,18 @@ name looks like does not change: the encoding is still the one of
 
 import re
 
-from src.utility import convergence
+
+def _convergence():
+    """The encoders, imported on use.
+
+    convergence imports this module to generate its names through the dispatch
+    below, so importing it back at module level would close a cycle. By the time
+    any of this runs, it is loaded.
+    """
+
+    from src.utility import convergence
+
+    return convergence
 
 
 def _get(group, *names):
@@ -24,7 +35,7 @@ def _get(group, *names):
         return None
 
     for name in names:
-        value = convergence.get_case_insensitive(group, name)
+        value = _convergence().get_case_insensitive(group, name)
         if value is not None:
             return value
 
@@ -100,15 +111,17 @@ def name_from_axes(prefix, axial=None, par=None, radial=None, suffix='.h5'):
         The file name, or None where the encoding rejects the resolution.
     """
 
+    encode = _convergence()
+
     if radial is not None:
 
         if par is not None:
-            return convergence.generate_2DGRM_name(
+            return encode.generate_2DGRM_name(
                 prefix, axial[0], axial[1], radial[0], radial[1],
                 par[0], par[1], suffix=suffix)
 
         if axial is not None:
-            return convergence.generate_2D_name(
+            return encode.generate_2D_name(
                 prefix, axial[0], axial[1], radial[0], radial[1], suffix=suffix)
 
         raise ValueError(
@@ -117,11 +130,11 @@ def name_from_axes(prefix, axial=None, par=None, radial=None, suffix='.h5'):
         )
 
     if par is not None:
-        return convergence.generate_GRM_name(
+        return encode.generate_GRM_name(
             prefix, axial[0], axial[1], par[0], par[1], suffix=suffix)
 
     if axial is not None:
-        return convergence.generate_1D_name(
+        return encode.generate_1D_name(
             prefix, axial[0], axial[1], suffix=suffix)
 
     return re.sub(r'\.json', '', prefix) + suffix
