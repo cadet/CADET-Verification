@@ -18,13 +18,12 @@ import src.utility.convergence as convergence
 from src import analytical
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
+from src.benchmark.settings import radcol1d_lin_1comp
 
 from src.benchmark_models import settings_2Dchromatography
 from src.benchmark_models import settings_columnSystems
 from src.benchmark_models import setting_Col1D_lin_1comp_benchmark1
 from src.benchmark_models import setting_Col1D_SMA_4comp_LWE_benchmark1
-from src.benchmark_models import setting_radCol1D_LRM_lin_1comp_benchmark1
-from src.benchmark_models import setting_radCol1D_lin_1comp_benchmark1
 from src.benchmark_models import setting_COL1D_GRMparType2_dynLin_2comp_benchmark1
 from src.benchmark_models import setting_Col1D_langLRM_2comp_benchmark1
 from src.benchmark_models import setting_Col1D_pureTransport_1comp_benchmark1
@@ -863,162 +862,18 @@ def sensitivity_benchmark2(spatial_method, small_test):
 
 def radial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=None):
 
-    if ref_filepath is not None:
-        ref_LRM = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radLRM_dynLin_1comp_benchmark1_DG_P3Z256.h5')
-        ref_LRMP = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radLRMP_dynLin_1comp_benchmark1_DG_P3Z128.h5')
-        ref_GRM = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radGRM_dynLin_1comp_benchmark1_cDG_P3Z128_DGexInt_parP3parZ16.h5')
-    else:
-        ref_LRM = None
-        ref_LRMP = None
-        ref_GRM = None
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            setting_radCol1D_LRM_lin_1comp_benchmark1.get_sensbenchmark1(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_LRMP_sensbenchmark1(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_GRM_sensbenchmark1(
-                spatial_method_bulk=0, spatial_method_par=0
-                )
-        ] if sensitivities else [
-            setting_radCol1D_LRM_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, particle_type="HOMOGENEOUS_PARTICLE"
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, spatial_method_par=0,
-                particle_type="GENERAL_RATE_PARTICLE"
-                )
-        ],
-        'cadet_config_names': [
-            'radLRM_dynLin_1comp_sensbenchmark1',
-            'radLRMP_dynLin_1comp_sensbenchmark1',
-            'radGRM_dynLin_1comp_sensbenchmark1'
-        ] if sensitivities else [
-            'radLRM_dynLin_1comp_benchmark1',
-            'radLRMP_dynLin_1comp_benchmark1',
-            'radGRM_dynLin_1comp_benchmark1'
-        ],
-        'include_sens': [True] * 3 if sensitivities else [False] * 3,
-        'ref_files': [
-            [ref_LRM], [ref_LRMP], [ref_GRM]
-        ],
-        'unit_IDs': [
-            '001', '001', '001'
-        ],
-        'which': [
-            'outlet', 'outlet', 'outlet'
-        ],
-        'idas_abstol': [
-            [1e-10], [1e-10], [1e-10]
-        ],
-        'ax_methods': [
-            [0], [0], [0]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(8, 11 if not small_test else 3)],
-            [bench_func.disc_list(8, 7 if not small_test else 3)],
-            [bench_func.disc_list(8, 5 if not small_test else 3)]
-        ],
-        'par_methods': [
-            [None], [None], [0]
-        ],
-        'par_discs': [
-            [None],
-            [None],
-            [bench_func.disc_list(1, 5 if not small_test else 3)]
-        ],
-        'disc_refinement_functions' : [
-            [bench_func.create_object_from_config] for _ in range(3)
-            ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select(radcol1d_lin_1comp.registered_names(
+            'FV', sensitivities=sensitivities)),
+        small_test=small_test, ref_filepath=ref_filepath)
 
 
 def radial_flow_benchmark_dg(small_test=False, sensitivities=False, ref_filepath=None):
 
-    if ref_filepath is not None:
-        ref_LRM = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radLRM_dynLin_1comp_benchmark1_DG_P3Z256.h5')
-        ref_LRMP = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radLRMP_dynLin_1comp_benchmark1_DG_P3Z128.h5')
-        ref_GRM = convergence.get_solution(ref_filepath+'/CADET-Core_reference/chromatography/radGRM_dynLin_1comp_benchmark1_cDG_P3Z128_DGexInt_parP3parZ16.h5')
-    else:
-        ref_LRM = None
-        ref_LRMP = None
-        ref_GRM = None
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            setting_radCol1D_LRM_lin_1comp_benchmark1.get_sensbenchmark1(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_LRMP_sensbenchmark1(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_GRM_sensbenchmark1(
-                spatial_method_bulk=0, spatial_method_par=0
-                )
-        ] if sensitivities else [
-            setting_radCol1D_LRM_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, particle_type="HOMOGENEOUS_PARTICLE"
-                ),
-            setting_radCol1D_lin_1comp_benchmark1.get_model(
-                spatial_method_bulk=0, spatial_method_par=0,
-                particle_type="GENERAL_RATE_PARTICLE"
-                )
-        ],
-        'cadet_config_names': [
-            'radLRM_dynLin_1comp_sensbenchmark1',
-            'radLRMP_dynLin_1comp_sensbenchmark1',
-            'radGRM_dynLin_1comp_sensbenchmark1'
-        ] if sensitivities else [
-            'radLRM_dynLin_1comp_benchmark1',
-            'radLRMP_dynLin_1comp_benchmark1',
-            'radGRM_dynLin_1comp_benchmark1'
-        ],
-        'include_sens': [True] * 3 if sensitivities else [False] * 3,
-        'ref_files': [
-            [ref_LRM], [ref_LRMP], [ref_GRM]
-        ],
-        'unit_IDs': [
-            '001', '001', '001'
-        ],
-        'which': [
-            'outlet', 'outlet', 'outlet'
-        ],
-        'idas_abstol': [
-            [1e-10], [1e-10], [1e-10]
-        ],
-        'ax_methods': [
-            [3], [3], [3]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(2, 7 if not small_test else 3)],
-            [bench_func.disc_list(2, 5 if not small_test else 3)],
-            [bench_func.disc_list(8, 4 if not small_test else 3)]
-        ],
-        'par_methods': [
-            [None], [None], [3]
-        ],
-        'par_discs': [
-            [None],
-            [None],
-            [bench_func.disc_list(1, 4 if not small_test else 3)]
-        ],
-        'disc_refinement_functions' : [
-            [bench_func.create_object_from_config] for _ in range(3)
-            ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select(radcol1d_lin_1comp.registered_names(
+            'DG', sensitivities=sensitivities)),
+        small_test=small_test, ref_filepath=ref_filepath)
 
 
 def check_input_config(disc_method, test_size, test_sizes):
