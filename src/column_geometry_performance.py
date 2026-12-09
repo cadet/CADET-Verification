@@ -33,18 +33,9 @@ full_refinement restores the sweeps of the publication.
 import os
 from pathlib import Path
 
-import src.bench_configs as bench_configs
 import src.bench_func as bench_func
-
-
-# Settings of the study, named as src/bench_configs.py names their stored
-# reference solutions, and the geometries they are run in. The axial cylinder is
-# left out, since its settings are already covered by the axial chromatography
-# benchmarks, and so is the general rate model setting of the publication, whose
-# sweeps refine the bulk and the particle grid at once and cost accordingly.
-_SETTINGS_ = ['sma_lrmp', 'langmuir']
-
-_GEOMETRIES_ = ['RADIAL_FLOW_CYLINDER_SHELL', 'AXIAL_FLOW_FRUSTUM']
+from src.benchmark import legacy, registry
+from src.benchmark.settings import geometry_performance
 
 
 # Root of the reference data; the reference solutions live in the chromatography
@@ -75,64 +66,27 @@ def geometry_performance_tests(n_jobs, small_test, output_path, cadet_path,
 
     os.makedirs(output_path, exist_ok=True)
 
-    cadet_configs = []
-    cadet_config_names = []
-    include_sens = []
-    ref_files = []
-    unit_IDs = []
-    which = []
-    idas_abstol = []
-    ax_methods = []
-    ax_discs = []
-    par_methods = []
-    par_discs = []
-    disc_refinement_functions = []
-
-    for setting in _SETTINGS_:
-
-        for geometry in _GEOMETRIES_:
-
-            reference = bench_configs.geometry_reference_simulation(
-                setting, geometry, _reference_data_path_
-                )
-
-            if setting == 'langmuir':
-                addition = bench_configs.langmuir_performance_benchmark(
-                    small_test=small_test, ref_file=reference,
-                    column_geometry=geometry,
-                    full_refinement=full_refinement
-                    )
-            else:
-                addition = bench_configs.SMA_performance_benchmark(
-                    small_test=small_test, ref_file=reference,
-                    column_geometry=geometry,
-                    particle_type='HOMOGENEOUS_PARTICLE',
-                    full_refinement=full_refinement
-                    )
-
-            bench_configs.add_benchmark(
-                cadet_configs, include_sens, ref_files, unit_IDs, which,
-                ax_methods, ax_discs, par_methods, par_discs,
-                idas_abstol=idas_abstol,
-                cadet_config_names=cadet_config_names, addition=addition,
-                disc_refinement_functions=disc_refinement_functions,
-                )
+    config = legacy.benchmark_config(
+        registry.select(geometry_performance.registered_names()),
+        small_test=small_test, ref_filepath=_reference_data_path_,
+        full_refinement=full_refinement)
 
     bench_func.run_convergence_analysis(
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=cadet_configs,
-        cadet_config_names=cadet_config_names,
-        include_sens=include_sens,
-        ref_files=ref_files,
-        unit_IDs=unit_IDs,
-        which=which,
-        ax_methods=ax_methods,
-        ax_discs=ax_discs,
-        par_methods=par_methods,
-        par_discs=par_discs,
-        idas_abstol=idas_abstol,
+        cadet_configs=config['cadet_config_jsons'],
+        cadet_config_names=config['cadet_config_names'],
+        include_sens=config['include_sens'],
+        ref_files=config['ref_files'],
+        unit_IDs=config['unit_IDs'],
+        refinement_IDs=config['refinement_ID'],
+        which=config['which'],
+        ax_methods=config['ax_methods'],
+        ax_discs=config['ax_discs'],
+        par_methods=config['par_methods'],
+        par_discs=config['par_discs'],
+        idas_abstol=config['idas_abstol'],
         n_jobs=n_jobs,
         rerun_sims=True,
-        disc_refinement_functions=disc_refinement_functions,
+        disc_refinement_functions=config['disc_refinement_functions'],
     )
