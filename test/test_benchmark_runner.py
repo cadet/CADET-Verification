@@ -247,3 +247,21 @@ def test_a_looked_up_reference_still_affords_the_finest_level():
     assert make(reference=lambda data_path: None).uses_finest_as_reference
     assert make(reference=None).uses_finest_as_reference
     assert not make(reference='a/b.h5').uses_finest_as_reference
+
+
+def test_a_full_run_resolves_the_levels_of_the_study():
+
+    benchmark = make(n_levels=4, n_levels_full=6)
+
+    assert len(resolved_levels(benchmark)) == 4
+    assert len(resolved_levels(benchmark, full_refinement=True)) == 6
+    assert len(resolved_levels(benchmark, small_test=True,
+                               full_refinement=True)) == 3
+
+
+def test_a_level_more_is_resolved_when_the_reference_is_missing():
+
+    benchmark = make(n_levels=4, extra_level_without_reference=True)
+
+    assert len(resolved_levels(benchmark)) == 4
+    assert len(resolved_levels(benchmark, has_reference=False)) == 5
