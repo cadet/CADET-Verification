@@ -21,8 +21,7 @@ import os
 
 import src.utility.convergence as convergence
 from src import analytical
-from src import bench_func
-from src.benchmark import legacy, registry
+from src.benchmark import registry, runner
 from src.benchmark.settings import col1d_transport_geometries
 
 
@@ -75,28 +74,13 @@ def geometry_tests(n_jobs, small_test, output_path, cadet_path,
             user_solution_times_unit_state=col1d_transport_geometries.SOLUTION_TIMES,
         )
 
-    config = legacy.benchmark_config(
+    runner.run_benchmarks(
         registry.select(col1d_transport_geometries.registered_names()),
-        small_test=small_test, ref_filepath=reference_data_path)
-
-    bench_func.run_convergence_analysis(
         output_path=output_path / "transport",
         cadet_path=cadet_path,
-        cadet_configs=config['cadet_config_jsons'],
-        cadet_config_names=config['cadet_config_names'],
-        include_sens=config['include_sens'],
-        ref_files=config['ref_files'],
-        unit_IDs=config['unit_IDs'],
-        refinement_IDs=config['refinement_ID'],
-        which=config['which'],
-        ax_methods=config['ax_methods'],
-        ax_discs=config['ax_discs'],
-        par_methods=config['par_methods'],
-        par_discs=config['par_discs'],
-        idas_abstol=config['idas_abstol'],
+        small_test=small_test,
         n_jobs=n_jobs,
-        rerun_sims=1,
-        disc_refinement_functions=config['disc_refinement_functions'],
+        data_path=reference_data_path,
         # For which='bulk', exactly one of the following two must be given:
 
         # time_point: solution time index at which spatial error norms are
