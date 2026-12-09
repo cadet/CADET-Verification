@@ -37,15 +37,13 @@ def _tolerance(benchmark):
     return values[0]
 
 
-def refinement_function(benchmark, small_test=False):
+def refinement_function(benchmark, levels):
     """A ``disc_refinement_functions`` entry that builds one level.
 
     Every benchmark goes through its model's ``build``, so a model that has to
     be rebuilt for every level and one that only has its element count written
     over take the same path here.
     """
-
-    levels = resolved_levels(benchmark, small_test)
 
     def refine(disc_idx=0, output_path=None, only_return_name=False, **kwargs):
 
@@ -58,13 +56,18 @@ def refinement_function(benchmark, small_test=False):
 
 
 def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
-                     include_sens=None):
+                     include_sens=None, full_refinement=False):
     """The configuration dictionary of a list of benchmarks.
 
     ``ref_filepath`` of ``None`` leaves the references out, which is what lets
     a workflow enumerate the settings without a CADET installation.
     ``include_sens`` of ``None`` takes what each benchmark declares; a group
     that switches sensitivities on for all of its settings at once overrides it.
+    ``full_refinement`` runs the levels of the study a benchmark is taken from,
+    where it states more than a verification run affords.
+
+    The reference is resolved before the levels are, since a benchmark that
+    has to make its own reference spends a level on it.
     """
 
     config = {key: [] for key in (
@@ -75,7 +78,12 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
     )}
 
     for benchmark in benchmarks:
-        levels = resolved_levels(benchmark, small_test)
+        reference = (None if ref_filepath is None
+                     else reference_solution(benchmark, ref_filepath))
+
+        levels = resolved_levels(benchmark, small_test,
+                                 full_refinement=full_refinement,
+                                 has_reference=reference is not None)
         axes = refinement_axes(benchmark, levels)
 
         config['cadet_config_jsons'].append(
@@ -83,9 +91,7 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
         config['cadet_config_names'].append(benchmark.setting)
         config['include_sens'].append(
             benchmark.include_sens if include_sens is None else include_sens)
-        config['ref_files'].append(
-            [None if ref_filepath is None
-             else reference_solution(benchmark, ref_filepath)])
+        config['ref_files'].append([reference])
         config['unit_IDs'].append(benchmark.solution_unit)
         config['refinement_ID'].append(benchmark.unit_id)
         config['rad_methods'].append([axes['rad'][0]])
@@ -97,7 +103,7 @@ def benchmark_config(benchmarks, small_test=False, ref_filepath=None,
         config['par_methods'].append([axes['par'][0]])
         config['par_discs'].append([axes['par'][1]])
         config['disc_refinement_functions'].append(
-            [refinement_function(benchmark, small_test)])
+            [refinement_function(benchmark, levels)])
 
     return config
 

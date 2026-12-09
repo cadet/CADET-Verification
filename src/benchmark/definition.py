@@ -85,6 +85,17 @@ class Benchmark:
         How the discretization changes from level to level.
     n_levels : int
         Number of refinement levels of a full run.
+    n_levels_full : int or None
+        Number of levels of the study a benchmark is taken from, where a
+        verification run cannot afford all of them. ``None``, the default, is a
+        benchmark whose full run is the study. The levels a run leaves out come
+        off its fine end, where its cost sits.
+    extra_level_without_reference : bool
+        Run one level more when no reference solution is available, since the
+        finest level then serves as the reference and leaves the convergence
+        table. A benchmark that measures what a method costs to reach an error
+        sets this: the levels it reports are the point of it, and one of them
+        going to the reference would shorten the comparison.
     reference : str, callable or None
         The reference solution: a path relative to the data directory, or a
         callable taking that directory and returning a loaded solution or
@@ -139,6 +150,8 @@ class Benchmark:
     file_prefix: Optional[str] = None
     model_kwargs: Mapping[str, Any] = field(default_factory=dict)
     n_levels_small: int = 3
+    n_levels_full: Optional[int] = None
+    extra_level_without_reference: bool = False
     which: str = 'outlet'
     unit_id: str = '001'
     solution_unit_id: Optional[str] = None
@@ -205,8 +218,10 @@ class Benchmark:
 
         minimum = 3 if self.uses_finest_as_reference else 2
 
-        for attribute in ('n_levels', 'n_levels_small'):
+        for attribute in ('n_levels', 'n_levels_small', 'n_levels_full'):
             levels = getattr(self, attribute)
+            if levels is None and attribute == 'n_levels_full':
+                continue
             if not isinstance(levels, int) or levels < minimum:
                 raise ValueError(
                     "Benchmark " + self.name + " needs at least "
@@ -222,6 +237,12 @@ class Benchmark:
                 "Benchmark " + self.name + " has a small run of "
                 + str(self.n_levels_small) + " levels, which is longer than its "
                 "full run of " + str(self.n_levels)
+            )
+
+        if self.n_levels_full is not None and self.n_levels_full < self.n_levels:
+            raise ValueError(
+                "Benchmark " + self.name + " runs " + str(self.n_levels)
+                + " levels of a study of " + str(self.n_levels_full)
             )
 
     @property
@@ -259,7 +280,18 @@ class Benchmark:
 
         return self.n_comp if self.n_bound is None else self.n_bound
 
-    def levels(self, small_test: bool = False) -> int:
+    def levels(self, small_test: bool = False, full_refinement: bool = False,
+               has_reference: bool = True) -> int:
         """Number of refinement levels of a full or a reduced run."""
 
-        return self.n_levels_small if small_test else self.n_levels
+        if small_test:
+            count = self.n_levels_small
+        elif full_refinement and self.n_levels_full is not None:
+            count = self.n_levels_full
+        else:
+            count = self.n_levels
+
+        if self.extra_level_without_reference and not has_reference:
+            count += 1
+
+        return count
