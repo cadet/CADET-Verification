@@ -65,15 +65,18 @@ def get_column_geometry_configuration(geometry: str):
 
 
 def get_model(
-        spatial_method_bulk,
         particle_type='GENERAL_RATE_PARTICLE',
-        refinement=1,
         column_geometry='AXIAL_FLOW_CYLINDER',
+        write_solver_settings=True,
         **kwargs):
-    
-    axNElem = 8 * kwargs.get('axRefinement', refinement)
-    parNElem = kwargs.get('parZ', 1)
-    
+    """The physical setting, without a spatial discretization.
+
+    What the column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings. write_solver_settings=False leaves out the
+    time integrator and the linear solver too, for a configuration that is
+    handed to a semi-analytical solver rather than to CADET.
+    """
+
     model = Dict()
     
     model.input.model.nunits = 3
@@ -102,28 +105,6 @@ def get_model(
     column.npartype = 1 if particle_type is not None else 0
     column.par_type_volfrac = 1
     
-    if spatial_method_bulk > 0:
-        column.discretization.SPATIAL_METHOD = "DG"
-        # collocation DG is only implemented for the axial cylinder; the other
-        # geometries use the (exact integration) variable cross section DG
-        column.discretization.USE_COLLOCATION_DG = kwargs.get(
-            'USE_COLLOCATION_DG', 1 if column_geometry == 'AXIAL_FLOW_CYLINDER' else 0)
-        column.discretization.POLYDEG = spatial_method_bulk
-        column.discretization.NELEM = axNElem
-    elif spatial_method_bulk == 0:
-        column.discretization.SPATIAL_METHOD = "FV"
-        column.discretization.NCOL = axNElem
-    column.discretization.RECONSTRUCTION = 'WENO'
-    column.discretization.weno.BOUNDARY_MODEL = 0
-    column.discretization.weno.WENO_EPS = 1e-10
-    column.discretization.weno.WENO_ORDER = kwargs.get('weno_order', 3)
-    column.discretization.GS_TYPE = 1
-    column.discretization.MAX_KRYLOV = 0
-    column.discretization.MAX_RESTARTS = 10
-    column.discretization.SCHUR_SAFETY = 1.0e-8
-    if spatial_method_bulk >= 0:
-        column.discretization.USE_ANALYTIC_JACOBIAN = 1
-    
     column.init_c = [ 0.0 ]
     
     if particle_type in ["HOMOGENEOUS_PARTICLE", "GENERAL_RATE_PARTICLE"]:
@@ -140,28 +121,12 @@ def get_model(
             column.particle_type_000.has_pore_diffusion = 1
             column.particle_type_000.pore_diffusion = 6.07e-11
             
-            if 'spatial_method_particle' not in kwargs:
-                raise Exception("keyword argument spatial_method_particle needs to be specified for general rate particles")
-            
             if kwargs.get('surface_diffusion', 0.0) > 0.0:
                 column.particle_type_000.has_surface_diffusion = 1
                 column.particle_type_000.surface_diffusion = kwargs.get('surface_diffusion', 0.0)
             else:
                 column.particle_type_000.has_surface_diffusion = 0
-                
-            # The particle discretization is independent of the bulk discretization,
-            # so it must only set fields of the particle type, never of the column.
-            if kwargs['spatial_method_particle'] > 0:
-                column.particle_type_000.discretization.SPATIAL_METHOD = "DG"
-                column.particle_type_000.discretization.PAR_POLYDEG = kwargs['spatial_method_particle']
-                column.particle_type_000.discretization.PAR_NELEM = parNElem
-            elif kwargs['spatial_method_particle'] == 0:
-                column.particle_type_000.discretization.SPATIAL_METHOD = "FV"
-                column.particle_type_000.discretization.NCELLS = parNElem
-                column.particle_type_000.discretization.FV_BOUNDARY_ORDER = 2
-            if kwargs['spatial_method_particle'] >= 0:  
-                column.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-            
+
         else:
             column.particle_type_000.has_pore_diffusion = 0
     elif particle_type == "EQUILIBRIUM_PARTICLE":
@@ -179,7 +144,7 @@ def get_model(
     model.input.model.unit_001 = column
     
     #%% time integration parameters
-    if spatial_method_bulk >= 0:
+    if write_solver_settings:
         # non-linear solver
         model.input.model.solver.gs_type = 1
         model.input.model.solver.max_krylov = 0
@@ -278,9 +243,9 @@ def add_sensitivity_LRM_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_LRM_sensbenchmark1(spatial_method_bulk):
-    
-    model = get_model(spatial_method_bulk, particle_type='EQUILIBRIUM_PARTICLE')
+def get_LRM_sensbenchmark1():
+
+    model = get_model(particle_type='EQUILIBRIUM_PARTICLE')
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_LRM_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_LRM_dynLin_1comp_benchmark1(model, 'TOTAL_POROSITY')
@@ -324,9 +289,9 @@ def add_sensitivity_LRMP_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_LRMP_sensbenchmark1(spatial_method_bulk):
-    
-    model = get_model(spatial_method_bulk, particle_type='HOMOGENEOUS_PARTICLE')
+def get_LRMP_sensbenchmark1():
+
+    model = get_model(particle_type='HOMOGENEOUS_PARTICLE')
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_LRMP_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_LRMP_dynLin_1comp_benchmark1(model, 'FILM_DIFFUSION')
@@ -373,11 +338,9 @@ def add_sensitivity_GRM_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_GRM_sensbenchmark1(spatial_method_bulk, spatial_method_particle, **kwargs):
-    
-    model = get_model(spatial_method_bulk,
-                      spatial_method_particle=spatial_method_particle,
-                      particle_type='GENERAL_RATE_PARTICLE', **kwargs)
+def get_GRM_sensbenchmark1(**kwargs):
+
+    model = get_model(particle_type='GENERAL_RATE_PARTICLE', **kwargs)
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_GRM_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_GRM_dynLin_1comp_benchmark1(model, 'PORE_DIFFUSION')
@@ -385,17 +348,21 @@ def get_GRM_sensbenchmark1(spatial_method_bulk, spatial_method_particle, **kwarg
     
     return model
 
-def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_particle):
-    
-    model = get_model(spatial_method_bulk,
-                      spatial_method_particle=spatial_method_particle,
-                      particle_type='GENERAL_RATE_PARTICLE')
+def get_GRM_sensbenchmark2(finite_volume_particle):
+    """The study that also differentiates the particle radius.
+
+    A finite volume particle carries that sensitivity, a discontinuous
+    Galerkin one does not, which is the one place where what is computed
+    depends on how the particle is resolved.
+    """
+
+    model = get_model(particle_type='GENERAL_RATE_PARTICLE')
     model['input']['model']['unit_001']['particle_type_000']['has_surface_diffusion'] = 1
     model['input']['model']['unit_001']['particle_type_000']['SURFACE_DIFFUSION'] = 5.0e-11
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_GRM_dynLin_1comp_benchmark1(model, 'FILM_DIFFUSION')
     model = add_sensitivity_GRM_dynLin_1comp_benchmark1(model, 'SURFACE_DIFFUSION')
-    if spatial_method_particle == 0:
+    if finite_volume_particle:
         model = add_sensitivity_GRM_dynLin_1comp_benchmark1(model, 'PAR_RADIUS')
     
     return model
@@ -437,50 +404,43 @@ def _method(discretization, path, degree_key):
     return values_at(discretization, path + degree_key)[0]
 
 
+# The study, and whether what it computes depends on how the particle is
+# resolved.
 SENSITIVITY_BENCHMARKS = {
     'LRM_sensbenchmark1': (get_LRM_sensbenchmark1, False),
     'LRMP_sensbenchmark1': (get_LRMP_sensbenchmark1, False),
-    'GRM_sensbenchmark1': (get_GRM_sensbenchmark1, True),
+    'GRM_sensbenchmark1': (get_GRM_sensbenchmark1, False),
     'GRM_sensbenchmark2': (get_GRM_sensbenchmark2, True),
 }
 
 
-def sensitivity_benchmark(name, spatial_method_bulk, spatial_method_particle):
+def sensitivity_benchmark(name, finite_volume_particle=False):
     """One of the sensitivity studies this setting defines."""
 
-    generator, has_particle_grid = SENSITIVITY_BENCHMARKS[name]
+    generator, follows_the_particle = SENSITIVITY_BENCHMARKS[name]
 
-    if not has_particle_grid:
-        return generator(spatial_method_bulk=spatial_method_bulk)
+    if not follows_the_particle:
+        return generator()
 
-    return generator(spatial_method_bulk=spatial_method_bulk,
-                     spatial_method_particle=spatial_method_particle)
+    return generator(finite_volume_particle)
 
 
 def build(discretization, sensitivity=None, **model_kwargs):
     """Create the configuration of one resolved discretization.
 
-    The spatial methods are read off the discretization rather than passed
-    beside it, so that a benchmark states each of them once. Everything else
-    the discretization holds is written into the configuration afterwards.
-
-    A sensitivity benchmark names the study it runs, and the particle
-    treatment comes with it.
+    A sensitivity benchmark names the study it runs; one of them computes a
+    sensitivity that only a finite volume particle carries, which is why the
+    particle operator is still read off the discretization here.
     """
-
-    bulk = _method(discretization, BULK, 'POLYDEG')
-    particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
 
     if sensitivity is not None:
         return apply_discretization(
-            sensitivity_benchmark(sensitivity, bulk, particle),
+            sensitivity_benchmark(
+                sensitivity,
+                _method(discretization, PARTICLE, 'PAR_POLYDEG') == 0),
             discretization)
 
     model_kwargs = dict(model_kwargs)
-    model_kwargs.setdefault('spatial_method_bulk', bulk)
-
-    if particle is not None:
-        model_kwargs.setdefault('spatial_method_particle', particle)
 
     tolerance = values_at(discretization, 'solver/time_integrator/ABSTOL')
 

@@ -19,7 +19,7 @@ file_path = r"/home/jbreue16/software"
 
 GRMlinBnd = Cadet()
 GRMlinBnd.root = setting_Col1D_lin_1comp_benchmark1.get_model(
-    spatial_method_bulk=-1, spatial_method_particle=-1,
+    write_solver_settings=False,
     particle_type='GENERAL_RATE_PARTICLE'
     )
 
@@ -36,7 +36,7 @@ subprocess.run([executable_path, GRMlinBnd.filename], check=True)
 
 GRMsdlinBnd = Cadet()
 GRMsdlinBnd.root = setting_Col1D_lin_1comp_benchmark1.get_model(
-    spatial_method_bulk=-1, spatial_method_particle=-1,
+    write_solver_settings=False,
     particle_type='GENERAL_RATE_PARTICLE',
     surface_diffusion=5E-11
     )
@@ -54,7 +54,7 @@ subprocess.run([executable_path, GRMsdlinBnd.filename], check=True)
 
 LRMPlinBnd = Cadet()
 LRMPlinBnd.root = setting_Col1D_lin_1comp_benchmark1.get_model(
-    spatial_method_bulk=-1,
+    write_solver_settings=False,
     particle_type='HOMOGENEOUS_PARTICLE'
     )
 
@@ -71,7 +71,7 @@ subprocess.run([executable_path, LRMPlinBnd.filename], check=True)
 
 LRMlinBnd = Cadet()
 LRMlinBnd.root = setting_Col1D_lin_1comp_benchmark1.get_model(
-    spatial_method_bulk=-1,
+    write_solver_settings=False,
     particle_type='EQUILIBRIUM_PARTICLE'
     )
 
@@ -91,7 +91,6 @@ for small_test in [True, False]:
     mulParTypeModel = Cadet()
     
     mulParTypeModel.root = setting_Col1D_XparTypeGR_lin_1comp_benchmark1.get_model(
-        spatial_method_bulk=0, spatial_method_particle=0,
      **{ # 4parType:
          'par_method': 0,
          'npartype': 2 if small_test else 4,
@@ -124,7 +123,7 @@ for small_test in [True, False]:
 
 #%% acyclic model
 
-acyclicModel = settings_columnSystems.Acyclic_model1(1, 1, 1)
+acyclicModel = settings_columnSystems.Acyclic_model1()
 
 acyclicModel.root['input'].solver.casema_options  = {
     "ERROR_THRESHOLD": 1e-20,
@@ -140,7 +139,7 @@ subprocess.run([executable_path, acyclicModel.filename], check=True)
 
 #%% cyclic model
 
-cyclicModel = settings_columnSystems.Cyclic_model1(1, 1, 1)
+cyclicModel = settings_columnSystems.Cyclic_model1()
 
 cyclicModel.root['input'].solver.casema_options  = {
     "ABSCISSA": 0.0159585, # estimated from a single unit, see Leweke et al. (2026) "Fast arbitrary order moments and arbitrary precision solution of the general rate model of column liquid chromatography with linear isotherm"

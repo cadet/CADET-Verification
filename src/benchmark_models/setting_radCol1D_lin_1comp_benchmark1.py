@@ -1,19 +1,18 @@
 import numpy as np
 from addict import Dict
 
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
 def get_model(
-        spatial_method_bulk,
         particle_type,
-        refinement=1,
         **kwargs):
-    
-    radNElem = 8 * kwargs.get('radRefinement', refinement)
-    parNElem = kwargs.get('parZ', 1)
-    
+    """The physical setting, without a spatial discretization.
+
+    What the column and the particle are resolved with is stated by the
+    benchmark that runs it, see src/benchmark/settings.
+    """
+
     model = Dict()
     model.input.model.connections.nswitches = 1
     model.input.model.connections.switch_000.connections = [
@@ -58,26 +57,6 @@ def get_model(
     column.par_type_volfrac = 1
     column.init_c = 0.
     
-    column.discretization.USE_ANALYTIC_JACOBIAN = 1
-    if spatial_method_bulk > 0:
-        # A radial flow cylinder has no collocation operator, so
-        # USE_COLLOCATION_DG is written only where a caller asks for it.
-        column.discretization.SPATIAL_METHOD = 'DG'
-        column.discretization.POLYDEG = spatial_method_bulk
-        column.discretization.NELEM = radNElem
-        if 'use_collocation_dg' in kwargs:
-            column.discretization.USE_COLLOCATION_DG = kwargs['use_collocation_dg']
-    else:
-        column.discretization.SPATIAL_METHOD = 'FV'
-        column.discretization.NCOL = radNElem
-        column.discretization.RECONSTRUCTION = "WENO"
-        column.discretization.weno.WENO_ORDER = 3
-        column.discretization.weno.WENO_EPS = 1e-10
-        column.discretization.weno.BOUNDARY_MODEL = 0
-        column.discretization.GS_TYPE = 0
-        column.discretization.MAX_KRYLOV = 10
-        column.discretization.MAX_RESTARTS = 100
-    
     column.particle_type_000.nbound = 1
     column.particle_type_000.adsorption_model = 'LINEAR'
     column.particle_type_000.adsorption.is_kinetic = 1
@@ -93,12 +72,7 @@ def get_model(
         column.particle_type_000.par_coreradius = 0.0
         column.particle_type_000.par_porosity = 0.75
         column.particle_type_000.par_radius = 4.5e-05
-        
-        column.discretization.GS_TYPE = 1
-        column.discretization.MAX_KRYLOV = 0
-        column.discretization.MAX_RESTARTS = 10
-        column.discretization.SCHUR_SAFETY = 1e-08
-        
+
         if particle_type == 'GENERAL_RATE_PARTICLE':
             
             column.particle_type_000.has_pore_diffusion = 1
@@ -106,18 +80,7 @@ def get_model(
             column.particle_type_000.par_geom = 'SPHERE'
             column.particle_type_000.pore_diffusion = 6.07e-11
             column.particle_type_000.surface_diffusion = 0.0
-            
-            if kwargs['spatial_method_par'] > 0:
-                column.particle_type_000.discretization.SPATIAL_METHOD = 'DG'
-                column.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-                column.particle_type_000.discretization.PAR_POLYDEG = kwargs['spatial_method_par']
-                column.particle_type_000.discretization.PAR_NELEM = 1 * refinement
-            else:
-                column.particle_type_000.discretization.SPATIAL_METHOD = 'FV'
-                column.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-                column.particle_type_000.discretization.NCELLS = 2 * refinement
-                column.particle_type_000.discretization.FV_BOUNDARY_ORDER = 2
-            
+
     else:
         column.particle_type_000.has_film_diffusion = 0
     
@@ -198,9 +161,9 @@ def add_sensitivity_radLRMP_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_LRMP_sensbenchmark1(spatial_method_bulk):
-    
-    model = get_model(spatial_method_bulk, particle_type='HOMOGENEOUS_PARTICLE')
+def get_LRMP_sensbenchmark1():
+
+    model = get_model(particle_type='HOMOGENEOUS_PARTICLE')
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_radLRMP_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_radLRMP_dynLin_1comp_benchmark1(model, 'FILM_DIFFUSION')
@@ -248,9 +211,9 @@ def add_sensitivity_radGRM_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_GRM_sensbenchmark1(spatial_method_bulk, spatial_method_par):
-    
-    model = get_model(spatial_method_bulk, spatial_method_par=spatial_method_par, particle_type='GENERAL_RATE_PARTICLE')
+def get_GRM_sensbenchmark1():
+
+    model = get_model(particle_type='GENERAL_RATE_PARTICLE')
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_radGRM_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_radGRM_dynLin_1comp_benchmark1(model, 'PORE_DIFFUSION')
@@ -258,9 +221,9 @@ def get_GRM_sensbenchmark1(spatial_method_bulk, spatial_method_par):
     
     return model
 
-def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_par):
-    
-    model = get_model(spatial_method_bulk, spatial_method_par=spatial_method_par, particle_type='GENERAL_RATE_PARTICLE')
+def get_GRM_sensbenchmark2():
+
+    model = get_model(particle_type='GENERAL_RATE_PARTICLE')
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_radGRM_dynLin_1comp_benchmark1(model, 'FILM_DIFFUSION')
     model = add_sensitivity_radGRM_dynLin_1comp_benchmark1(model, 'SURFACE_DIFFUSION')
@@ -298,32 +261,14 @@ def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_par):
 
 
 
-COLUMN = 'model/unit_001/discretization/'
-PARTICLE = 'model/unit_001/particle_type_*/discretization/'
-
 def build(discretization, particle_type, sensitivities=False, **model_kwargs):
     """Create the configuration of one resolved discretization."""
 
-    method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
-
-    if str(method[0]).upper() == 'FV':
-        bulk = 0
-    else:
-        bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
-
-    if particle_type == 'GENERAL_RATE_PARTICLE':
-        polydeg = values_at(discretization, PARTICLE + 'PAR_POLYDEG')
-        model_kwargs.setdefault('spatial_method_par',
-                                polydeg[0] if polydeg else 0)
-
     if not sensitivities:
-        config = get_model(spatial_method_bulk=bulk,
-                           particle_type=particle_type, **model_kwargs)
+        config = get_model(particle_type=particle_type, **model_kwargs)
     elif particle_type == 'GENERAL_RATE_PARTICLE':
-        config = get_GRM_sensbenchmark1(spatial_method_bulk=bulk,
-                                        **model_kwargs)
+        config = get_GRM_sensbenchmark1(**model_kwargs)
     else:
-        config = get_LRMP_sensbenchmark1(spatial_method_bulk=bulk,
-                                         **model_kwargs)
+        config = get_LRMP_sensbenchmark1(**model_kwargs)
 
     return apply_discretization(config, discretization)

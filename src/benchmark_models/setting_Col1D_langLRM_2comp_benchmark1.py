@@ -10,7 +10,6 @@ case-study originally published in https://doi.org/10.1016/j.chroma.2008.07.069
 from addict import Dict
 import numpy as np
 
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
@@ -63,13 +62,15 @@ def get_column_geometry_configuration(
 
 
 def get_model(
-        spatial_method_bulk, refinement=1,
         column_geometry='AXIAL_FLOW_CYLINDER',
         **kwargs
         ):
-    
-    axNElem = refinement
-    
+    """The physical setting, without a spatial discretization.
+
+    What the column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings.
+    """
+
     model = Dict()
     
     model.input.model.nunits = 3
@@ -99,23 +100,6 @@ def get_model(
         ]
     model.input.model.connections.switch_000.section = 0
     
-    if spatial_method_bulk > 0:
-        column.discretization.SPATIAL_METHOD = "DG"
-        column.discretization.USE_COLLOCATION_DG = kwargs.get('use_collocation_dg', 0)
-        column.discretization.POLYDEG = spatial_method_bulk
-        column.discretization.NELEM = axNElem
-    else:
-        column.discretization.SPATIAL_METHOD = "FV"
-        column.discretization.NCOL = axNElem
-        column.discretization.RECONSTRUCTION = 'WENO'
-        column.discretization.weno.BOUNDARY_MODEL = 0
-        column.discretization.weno.WENO_EPS = 1e-10
-        column.discretization.weno.WENO_ORDER = 3
-        column.discretization.GS_TYPE = 1
-        column.discretization.MAX_KRYLOV = 0
-        column.discretization.MAX_RESTARTS = 10
-        column.discretization.SCHUR_SAFETY = 1.0e-8
-    column.discretization.USE_ANALYTIC_JACOBIAN = 1
     column.init_c = [ 0.0 , 0.0]
 
     # Particle Model
@@ -195,20 +179,7 @@ def get_model(
     
     return model
 
-COLUMN = 'model/unit_001/discretization/'
-
-
 def build(discretization, **model_kwargs):
     """Create the configuration of one resolved discretization."""
-
-    spatial_method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
-
-    if str(spatial_method[0]).upper() == 'FV':
-        spatial_method_bulk = 0
-    else:
-        spatial_method_bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
-
-    model_kwargs = dict(model_kwargs)
-    model_kwargs.setdefault('spatial_method_bulk', spatial_method_bulk)
 
     return apply_discretization(get_model(**model_kwargs), discretization)

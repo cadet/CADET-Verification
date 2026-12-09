@@ -1119,44 +1119,10 @@ def GRM2D_FV_benchmark(small_test=False, **kwargs):
 
 def smb1_systems_tests(n_jobs, database_path, output_path,
                        cadet_path, small_test=False, **kwargs):
+    """The SMB system on its own, from the benchmark that defines it."""
 
-    nDisc = 4 if small_test else 5
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            settings_columnSystems.SMB_model1(
-                nDisc, 4, 1)
-        ],
-        'include_sens': [
-            False
-        ],
-        'ref_files': [
-            [None]
-        ],
-        'unit_IDs': [
-            '003'
-        ],
-        'which': [
-            'outlet'
-        ],
-        'idas_abstol': [
-            [1e-10]
-        ],
-        'ax_methods': [
-            [3]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(4, nDisc)]
-        ],
-        'par_methods': [
-            [None]
-        ],
-        'par_discs': [
-            [None]
-        ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select([column_systems.SMB.name]), small_test=small_test)
 
 
 def column_systems_tests(small_test=False, ref_filepath=None):
