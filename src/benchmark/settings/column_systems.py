@@ -89,9 +89,6 @@ CYCLIC = register(Benchmark(
     model_kwargs={'system': 'cyclic'},
     baseline=baseline(CYCLIC_UNITS, polydeg=2, n_elem=1, abstol=1e-12),
     refine=refine(CYCLIC_UNITS),
-    # Seven levels stay in the asymptotic range: the finest is still four
-    # orders above the reference, which CASEMA computed to 167 digits. The
-    # cyclic case has no proven error bound though, only estimates.
     n_levels=7,
     n_levels_small=7,
     reference=cyclic_reference,

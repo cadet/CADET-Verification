@@ -43,8 +43,7 @@ REFERENCE_SUBDIR = 'CASEMA_reference/'
 
 
 # Setting name, number of particle types, and the keyword arguments that make
-# the setting what it is. Taken from src/twoDimChromatography.py, where these
-# were a list of dictionaries read by one builder.
+# the setting what it is.
 SETTINGS = [
     # Pure column transport, no binding.
     ('2DGRM3Zone_noBnd_1Comp', 1, dict(

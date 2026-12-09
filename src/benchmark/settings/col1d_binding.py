@@ -96,9 +96,7 @@ def refine(unit, bulk_key, particle_key=None):
 
 
 # Setting name, the model, the unit the column is, the keyword arguments that
-# make the setting what it is, and the absolute tolerance it runs at. Taken
-# from bench_configs.axial_flow_benchmark_fv and _dg, where these were two
-# hand written tables.
+# make the setting what it is, and the absolute tolerance it runs at.
 SMA = setting_Col1D_SMA_4comp_LWE_benchmark1
 PARTICLE_TYPES = setting_Col1D_XparTypeGR_lin_1comp_benchmark1
 LANGMUIR = setting_Col1D_langLRM_2comp_benchmark1
