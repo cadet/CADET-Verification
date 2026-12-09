@@ -67,6 +67,12 @@ class Benchmark:
         convergence json they are collected in. Several benchmarks share one,
         which is how the numerical methods of one model stay in one json, each
         as its own group. Defaults to @p name.
+    file_prefix : str or None
+        Prefix of the simulation files, where it has to differ from the
+        setting. A file name carries the resolution and the operator, so two
+        benchmarks of one setting that differ in neither, such as two
+        reconstruction schemes of one finite volume operator, would otherwise
+        write the same files. Defaults to the setting.
     model : Any
         Provides ``build(discretization, **model_kwargs)``, returning a CADET
         configuration. A model whose structure depends on the refinement, such
@@ -130,6 +136,7 @@ class Benchmark:
     n_comp: int
     n_bound: Optional[int] = None
     setting_name: Optional[str] = None
+    file_prefix: Optional[str] = None
     model_kwargs: Mapping[str, Any] = field(default_factory=dict)
     n_levels_small: int = 3
     which: str = 'outlet'
@@ -151,6 +158,13 @@ class Benchmark:
                 "A setting name must be alphanumeric, with dots, dashes and "
                 "underscores, and must not start with a separator, got "
                 + repr(self.setting_name)
+            )
+
+        if self.file_prefix is not None and not _NAME.match(self.file_prefix):
+            raise ValueError(
+                "A file prefix must be alphanumeric, with dots, dashes and "
+                "underscores, and must not start with a separator, got "
+                + repr(self.file_prefix)
             )
 
         if not isinstance(self.baseline, dict) or not self.baseline:
@@ -222,6 +236,12 @@ class Benchmark:
         """The physical model's name, which several benchmarks can share."""
 
         return self.name if self.setting_name is None else self.setting_name
+
+    @property
+    def files(self) -> str:
+        """The prefix the simulation files are written under."""
+
+        return self.setting if self.file_prefix is None else self.file_prefix
 
     @property
     def uses_finest_as_reference(self) -> bool:

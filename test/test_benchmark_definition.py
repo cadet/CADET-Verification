@@ -157,3 +157,26 @@ def test_the_setting_name_is_checked():
 
     with pytest.raises(ValueError, match='setting name'):
         make(setting_name='_leading_separator')
+
+
+def test_the_files_are_named_after_the_setting():
+
+    assert make(setting_name='Col1D_dynLin_1comp').files == 'Col1D_dynLin_1comp'
+
+
+def test_a_benchmark_can_name_its_files_apart_from_its_setting():
+    """Two reconstructions of one operator write the same name otherwise."""
+
+    weno = make(name='COL1D_WENO2', setting_name='COL1D_transport',
+                file_prefix='COL1D_transport_WENO2')
+    koren = make(name='COL1D_KOREN', setting_name='COL1D_transport',
+                 file_prefix='COL1D_transport_KOREN')
+
+    assert weno.setting == koren.setting == 'COL1D_transport'
+    assert weno.files != koren.files
+
+
+def test_the_file_prefix_is_checked():
+
+    with pytest.raises(ValueError, match='file prefix'):
+        make(file_prefix='_leading_separator')
