@@ -21,7 +21,6 @@ import os
 
 import src.utility.convergence as convergence
 from src import analytical
-from src import bench_configs
 from src import bench_func
 from src.benchmark import legacy, registry
 from src.benchmark.settings import col1d_transport_geometries
@@ -76,48 +75,28 @@ def geometry_tests(n_jobs, small_test, output_path, cadet_path,
             user_solution_times_unit_state=col1d_transport_geometries.SOLUTION_TIMES,
         )
 
-    cadet_configs = []
-    cadet_config_names = []
-    include_sens = []
-    ref_files = []
-    unit_IDs = []
-    which = []
-    idas_abstol = []
-    ax_methods = []
-    ax_discs = []
-    par_methods = []
-    par_discs = []
-    disc_refinement_functions = []
-
-    def add(addition):
-        bench_configs.add_benchmark(
-            cadet_configs, include_sens, ref_files, unit_IDs, which,
-            ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-            cadet_config_names=cadet_config_names, addition=addition,
-            disc_refinement_functions=disc_refinement_functions,
-            )
-
-    add(legacy.benchmark_config(
+    config = legacy.benchmark_config(
         registry.select(col1d_transport_geometries.registered_names()),
-        small_test=small_test, ref_filepath=reference_data_path))
+        small_test=small_test, ref_filepath=reference_data_path)
 
     bench_func.run_convergence_analysis(
         output_path=output_path / "transport",
         cadet_path=cadet_path,
-        cadet_configs=cadet_configs,
-        cadet_config_names=cadet_config_names,
-        include_sens=include_sens,
-        ref_files=ref_files,
-        unit_IDs=unit_IDs,
-        which=which,
-        ax_methods=ax_methods,
-        ax_discs=ax_discs,
-        par_methods=par_methods,
-        par_discs=par_discs,
-        idas_abstol=idas_abstol,
+        cadet_configs=config['cadet_config_jsons'],
+        cadet_config_names=config['cadet_config_names'],
+        include_sens=config['include_sens'],
+        ref_files=config['ref_files'],
+        unit_IDs=config['unit_IDs'],
+        refinement_IDs=config['refinement_ID'],
+        which=config['which'],
+        ax_methods=config['ax_methods'],
+        ax_discs=config['ax_discs'],
+        par_methods=config['par_methods'],
+        par_discs=config['par_discs'],
+        idas_abstol=config['idas_abstol'],
         n_jobs=n_jobs,
         rerun_sims=1,
-        disc_refinement_functions=disc_refinement_functions,
+        disc_refinement_functions=config['disc_refinement_functions'],
         # For which='bulk', exactly one of the following two must be given:
 
         # time_point: solution time index at which spatial error norms are

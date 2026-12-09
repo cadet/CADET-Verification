@@ -13,152 +13,69 @@ import matplotlib.pyplot as plt
 import src.utility.convergence as convergence
 import src.bench_configs as bench_configs
 import src.bench_func as bench_func
+from src.benchmark import legacy
 
 # %% Run with CADET-RDM
+
+
+def sensitivity_benchmarks(small_test):
+    """The settings this script runs, and afterwards plots.
+
+    The radial benchmarks define their own sensitivity settings and always run
+    the short sweep: what is assessed here is the sensitivity itself, not its
+    order of convergence.
+    """
+
+    return legacy.merge(
+        bench_configs.radial_flow_benchmark_fv(
+            small_test=True, sensitivities=True),
+        bench_configs.sensitivity_benchmark1(
+            spatial_method="FV", small_test=small_test),
+        bench_configs.sensitivity_benchmark1(
+            spatial_method="DG", small_test=small_test),
+        bench_configs.sensitivity_benchmark2(
+            spatial_method="FV", small_test=small_test),
+        bench_configs.sensitivity_benchmark2(
+            spatial_method="DG", small_test=small_test),
+        )
+
 
 def chromatography_sensitivity_tests(
         n_jobs, small_test, output_path, cadet_path):
 
     os.makedirs(output_path, exist_ok=True)
 
-    # Define settings and benchmarks
+    config = sensitivity_benchmarks(small_test)
 
-    cadet_configs = []
-    cadet_config_names = []
-    include_sens = []
-    ref_files = []
-    unit_IDs = []
-    which = []
-    idas_abstol = []
-    ax_methods = []
-    ax_discs = []
-    par_methods = []
-    par_discs = []
-
-    addition = bench_configs.radial_flow_benchmark_fv(
-        small_test=True, sensitivities=True)
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-
-    addition = bench_configs.sensitivity_benchmark1(
-        spatial_method="FV", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    addition = bench_configs.sensitivity_benchmark1(
-        spatial_method="DG", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-
-    addition = bench_configs.sensitivity_benchmark2(
-        spatial_method="FV", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    addition = bench_configs.sensitivity_benchmark2(
-        spatial_method="DG", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    
     bench_func.run_convergence_analysis(
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=cadet_configs,
-        cadet_config_names=cadet_config_names,
-        include_sens=include_sens,
-        ref_files=ref_files,
-        unit_IDs=unit_IDs,
-        which=which,
-        ax_methods=ax_methods,
-        ax_discs=ax_discs,
-        par_methods=par_methods,
-        par_discs=par_discs,
-        idas_abstol=idas_abstol,
+        cadet_configs=config['cadet_config_jsons'],
+        cadet_config_names=config['cadet_config_names'],
+        include_sens=config['include_sens'],
+        ref_files=config['ref_files'],
+        unit_IDs=config['unit_IDs'],
+        refinement_IDs=config['refinement_ID'],
+        which=config['which'],
+        ax_methods=config['ax_methods'],
+        ax_discs=config['ax_discs'],
+        par_methods=config['par_methods'],
+        par_discs=config['par_discs'],
+        idas_abstol=config['idas_abstol'],
         n_jobs=n_jobs,
-        rerun_sims=True
+        rerun_sims=True,
+        disc_refinement_functions=config['disc_refinement_functions']
     )
-    
-    
+
     #%% Plot the sensitivities for easy assessment
-    
-    
-    cadet_configs = []
-    cadet_config_names = []
-    include_sens = []
-    ref_files = []
-    unit_IDs = []
-    which = []
-    idas_abstol = []
-    ax_methods = []
-    ax_discs = []
-    par_methods = []
-    par_discs = []
-    
-    addition = bench_configs.radial_flow_benchmark_fv(
-        small_test=True, sensitivities=True)
 
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
+    cadet_config_names = config['cadet_config_names']
+    ax_methods = config['ax_methods']
+    ax_discs = config['ax_discs']
+    par_methods = config['par_methods']
+    par_discs = config['par_discs']
 
-    addition = bench_configs.sensitivity_benchmark1(
-        spatial_method="FV", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    addition = bench_configs.sensitivity_benchmark1(
-        spatial_method="DG", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-
-    addition = bench_configs.sensitivity_benchmark2(
-        spatial_method="FV", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    addition = bench_configs.sensitivity_benchmark2(
-        spatial_method="DG", small_test=small_test
-        )
-
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, par_methods, par_discs, idas_abstol=idas_abstol,
-        cadet_config_names=cadet_config_names, addition=addition)
-    
-    for modelIdx in range(len(cadet_configs)):
+    for modelIdx in range(len(cadet_config_names)):
     
         if par_methods[modelIdx][-1] is None:
             
