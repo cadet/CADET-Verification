@@ -1,6 +1,7 @@
 from addict import Dict
 import numpy as np
 
+from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
@@ -58,18 +59,25 @@ def get_model(
     column.init_c = [0.0]
     
     column.discretization.USE_ANALYTIC_JACOBIAN = 1
-    if spatial_method_bulk != 0:
-        raise Exception("Radial flow model is only supported by an FV bulk discretization, no DG available (yet)")
-    column.discretization.SPATIAL_METHOD = 'FV'
-    column.discretization.NCOL = radNElem
-    column.discretization.RECONSTRUCTION = "WENO"
-    column.discretization.weno.WENO_ORDER = 3
-    column.discretization.weno.WENO_EPS = 1e-10
-    column.discretization.weno.BOUNDARY_MODEL = 0
-    column.discretization.GS_TYPE = 0
-    column.discretization.MAX_KRYLOV = 10
-    column.discretization.MAX_RESTARTS = 100
-    column.discretization.SCHUR_SAFETY = 0.1
+    if spatial_method_bulk > 0:
+        # A radial flow cylinder has no collocation operator, so
+        # USE_COLLOCATION_DG is written only where a caller asks for it.
+        column.discretization.SPATIAL_METHOD = 'DG'
+        column.discretization.POLYDEG = spatial_method_bulk
+        column.discretization.NELEM = radNElem
+        if 'use_collocation_dg' in kwargs:
+            column.discretization.USE_COLLOCATION_DG = kwargs['use_collocation_dg']
+    else:
+        column.discretization.SPATIAL_METHOD = 'FV'
+        column.discretization.NCOL = radNElem
+        column.discretization.RECONSTRUCTION = "WENO"
+        column.discretization.weno.WENO_ORDER = 3
+        column.discretization.weno.WENO_EPS = 1e-10
+        column.discretization.weno.BOUNDARY_MODEL = 0
+        column.discretization.GS_TYPE = 0
+        column.discretization.MAX_KRYLOV = 10
+        column.discretization.MAX_RESTARTS = 100
+        column.discretization.SCHUR_SAFETY = 0.1
     
     column.particle_type_000.has_film_diffusion = 0
     column.particle_type_000.has_pore_diffusion = 0
@@ -197,14 +205,17 @@ COLUMN = 'model/unit_001/discretization/'
 
 
 def build(discretization, sensitivities=False, **model_kwargs):
-    """Create the configuration of one resolved discretization.
+    """Create the configuration of one resolved discretization."""
 
-    The generator writes a finite volume bulk operator and refuses any other,
-    so a discontinuous Galerkin study states its operator in the
-    discretization and replaces the one written here.
-    """
+    method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
+
+    if str(method[0]).upper() == 'FV':
+        spatial_method_bulk = 0
+    else:
+        spatial_method_bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
 
     generator = get_sensbenchmark1 if sensitivities else get_model
 
     return apply_discretization(
-        generator(spatial_method_bulk=0, **model_kwargs), discretization)
+        generator(spatial_method_bulk=spatial_method_bulk, **model_kwargs),
+        discretization)
