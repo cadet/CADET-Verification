@@ -11,6 +11,7 @@ from src.benchmark.runner import (
     reference_solution,
     refinement_axes,
     resolved_levels,
+    sensitivity_names,
     simulation,
 )
 
@@ -265,3 +266,21 @@ def test_a_level_more_is_resolved_when_the_reference_is_missing():
 
     assert len(resolved_levels(benchmark)) == 4
     assert len(resolved_levels(benchmark, has_reference=False)) == 5
+
+
+def test_a_reference_is_left_out_where_the_data_is_not_there():
+
+    benchmark = make(reference='a/b.h5')
+
+    assert reference_solution(benchmark, use_reference=False) is None
+
+
+def test_the_differentiated_parameters_are_read_off_the_configuration():
+
+    assert sensitivity_names({}) == []
+    assert sensitivity_names({'sensitivity': {'NSENS': 0}}) == []
+    assert sensitivity_names({'sensitivity': {
+        'NSENS': 2,
+        'param_000': {'SENS_NAME': 'COL_DISPERSION'},
+        'param_001': {'sens_name': 'LIN_KA'},
+    }}) == ['COL_DISPERSION', 'LIN_KA']

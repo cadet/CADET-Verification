@@ -116,15 +116,17 @@ def method_name(benchmark, discretization):
     return name
 
 
-def reference_solution(benchmark, data_path=None):
+def reference_solution(benchmark, data_path=None, use_reference=True):
     """The reference a benchmark is compared against, loaded.
 
     A benchmark names its reference by path so that it can be defined and
     listed without a CADET installation; the solution itself is only needed
-    once there is something to compare.
+    once there is something to compare. ``use_reference`` of False compares
+    against the finest level instead, which is how a run without the reference
+    data still reports an order of convergence.
     """
 
-    if benchmark.reference is None:
+    if benchmark.reference is None or not use_reference:
         return None
 
     data_path = data_path or DATA_PATH
@@ -138,7 +140,7 @@ def reference_solution(benchmark, data_path=None):
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   variant_name='', small_test=False, disambiguate=False,
                   n_jobs=-1, rerun_sims=True, data_path=None,
-                  full_refinement=False, **kwargs):
+                  full_refinement=False, use_reference=True, **kwargs):
     """Runs one compared series of @p benchmark and writes its convergence data.
 
     Parameters
@@ -164,6 +166,9 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
         left behind.
     full_refinement : bool
         Run the levels of the study the benchmark is taken from.
+    use_reference : bool
+        Compare against the reference the benchmark states. False compares
+        against the finest level, for a run without the reference data.
 
     Returns
     -------
@@ -176,7 +181,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     # Resolved first: a benchmark that has to make its own reference spends a
     # level on it and states that it runs one more.
-    reference = reference_solution(benchmark, data_path)
+    reference = reference_solution(benchmark, data_path, use_reference)
 
     discretizations = resolved_levels(
         benchmark, small_test, variant, full_refinement,
@@ -246,4 +251,73 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
             str(result_path), group, table.to_dict(orient='list'),
             sub_group='outlet', is_dict=True)
 
+    write_sensitivity_data(
+        benchmark, models[0].root['input'], output_path, result_path, group,
+        names, reference, axes, commit_hash, **kwargs)
+
     return result_path
+
+
+def sensitivity_names(config):
+    """The parameters a configuration differentiates, in their order."""
+
+    sensitivity = config.get('sensitivity')
+
+    if not sensitivity:
+        return []
+
+    count = sensitivity.get('nsens') or sensitivity.get('NSENS') or 0
+
+    def name(index):
+        parameter = sensitivity['param_%03d' % index]
+        return str(parameter.get('sens_name') or parameter.get('SENS_NAME'))
+
+    return [name(index) for index in range(count)]
+
+
+def write_sensitivity_data(benchmark, config, output_path, result_path, group,
+                           names, reference, axes, commit_hash, **kwargs):
+    """One convergence table per differentiated parameter.
+
+    The sensitivities are a second series computed from the same simulations,
+    each written under the parameter it belongs to.
+    """
+
+    for index, sens_name in enumerate(sensitivity_names(config)):
+
+        table = convergence.recalculate_results(
+            file_path=str(output_path) + '/',
+            model=benchmark.setting,
+            ax_method=axes['ax'][0], ax_cells=axes['ax'][1],
+            par_method=axes['par'][0], par_cells=axes['par'][1],
+            rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
+            exact_name=reference,
+            unit=benchmark.solution_unit,
+            which='sens_' + benchmark.which,
+            incl_min_val=True,
+            transport_model=None, ncomp=None, nbound=None,
+            save_path_=None,
+            simulation_names=names,
+            save_names=None,
+            export_results=False,
+            sensIdx=index,
+            **kwargs
+        ).to_dict(orient='list')
+
+        if commit_hash is not None:
+            table['cadet_commit'] = commit_hash
+
+        bench_func.write_result_json(
+            str(result_path), group, table,
+            sub_group='sens_' + sens_name, is_dict=True)
+
+
+def run_benchmarks(benchmarks, output_path, **kwargs):
+    """Runs every benchmark of @p benchmarks and returns its convergence json.
+
+    The simulations of one benchmark are what is run in parallel, so the
+    benchmarks themselves are run one after the other.
+    """
+
+    return [run_benchmark(benchmark, output_path, **kwargs)
+            for benchmark in benchmarks]
