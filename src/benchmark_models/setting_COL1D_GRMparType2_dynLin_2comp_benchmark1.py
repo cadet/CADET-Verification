@@ -1,6 +1,9 @@
 import numpy as np
 from addict import Dict
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
 
 def get_model(spatial_method_bulk, spatial_method_particle):
 
@@ -242,3 +245,31 @@ def get_sensbenchmark1(spatial_method_bulk, spatial_method_particle):
     model = add_sensitivity_GRMparType2_dynLin_1comp_benchmark1(model, 'SURFACE_DIFFUSION_COMP1')
 
     return model
+
+
+COLUMN = 'model/unit_001/discretization/'
+PARTICLE = 'model/unit_001/particle_type_*/discretization/'
+
+
+def _method(discretization, path, degree_key):
+    """The signed method a discretization group states."""
+
+    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
+
+    if str(spatial_method[0]).upper() == 'FV':
+        return 0
+
+    return values_at(discretization, path + degree_key)[0]
+
+
+def build(discretization, sensitivity=None, **model_kwargs):
+    """Create the configuration of one resolved discretization."""
+
+    bulk = _method(discretization, COLUMN, 'POLYDEG')
+    particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
+
+    generator = get_model if sensitivity is None else get_sensbenchmark1
+    config = generator(spatial_method_bulk=bulk,
+                       spatial_method_particle=particle, **model_kwargs)
+
+    return apply_discretization(config, discretization)
