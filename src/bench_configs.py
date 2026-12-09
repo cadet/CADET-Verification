@@ -11,11 +11,9 @@ github project.
 import os
 import json
 import copy
-from functools import partial
 
 import src.bench_func as bench_func
 import src.utility.convergence as convergence
-from src import analytical
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
 from src.benchmark.settings import radcol1d_lin_1comp
@@ -26,8 +24,6 @@ from src.benchmark_models import setting_Col1D_lin_1comp_benchmark1
 from src.benchmark_models import setting_Col1D_SMA_4comp_LWE_benchmark1
 from src.benchmark_models import setting_COL1D_GRMparType2_dynLin_2comp_benchmark1
 from src.benchmark_models import setting_Col1D_langLRM_2comp_benchmark1
-from src.benchmark_models import setting_Col1D_pureTransport_1comp_benchmark1
-from src.benchmark_models.setting_Col1D_pureTransport_1comp_benchmark1 import create_convergence_object
 
 
 # %% benchmark templates
@@ -234,61 +230,6 @@ def axial_flow_benchmark_dg(small_test=False, sensitivities=False, ref_filepath=
             + col1d_binding.registered_names('DG', small_test=small_test)),
         small_test=small_test, ref_filepath=ref_filepath,
         include_sens=sensitivities)
-
-
-def paper_geometry_test_benchmark(setting_name,
-                             small_test=False, ref_filepath=None,
-                             user_solution_times_unit_state=[1.25],
-                            **model_kwargs
-                             ):
-
-    reference = analytical.load_reference(setting_name, ref_filepath)
-
-    n_settings = 1
-    
-    benchmark_config = {
-        'cadet_config_jsons': [
-            setting_Col1D_pureTransport_1comp_benchmark1.get_model(
-                spatial_method_bulk=0,
-                write_solution_bulk=True,
-                **model_kwargs
-                ),
-        ],
-        'cadet_config_names': [
-            setting_name,
-        ],
-        'include_sens': [False] * n_settings,
-        'ref_files': [
-            [reference]
-        ],
-        'unit_IDs': [
-            '001',
-        ],
-        'which': [
-            'bulk' # requires exactly one of the kwargs time_point or normed_coord
-            # 'outlet'
-        ] * n_settings,
-        'idas_abstol': [
-            [1e-15],
-        ],
-        'ax_methods': [
-            [0]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(1, 13 if not small_test else 3)],
-        ],
-        'par_methods': [
-            [None],
-        ],
-        'par_discs': [
-            [None],
-        ],
-        'disc_refinement_functions' : [
-            [partial(create_convergence_object, setting_name=setting_name, model_kwargs={**model_kwargs, 'spatial_method_bulk': 0}, user_solution_times_unit_state=user_solution_times_unit_state)] for _ in range(n_settings)
-             ]
-    }
-
-    return benchmark_config
 
 
 # %% Performance benchmarks of Breuer et al. (2023)
