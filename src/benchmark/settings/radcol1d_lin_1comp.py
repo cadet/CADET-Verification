@@ -78,8 +78,7 @@ def refine(bulk_key, particle_key=None):
 
 
 # Setting, the particle type it runs, its reference, and the number of levels
-# of its finite volume and its discontinuous Galerkin variant. Taken from
-# bench_configs.radial_flow_benchmark_fv and _dg.
+# of its finite volume and its discontinuous Galerkin variant.
 SETTINGS = [
     ('radLRM_dynLin_1comp', None,
      'radLRM_dynLin_1comp_benchmark1_DG_P3Z256.h5', 11, 7),

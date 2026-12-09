@@ -107,8 +107,7 @@ def refine(unit, method, has_particle_grid):
 
 # Setting name, the model it belongs to, the study it runs, the unit the
 # column is, the component count, the absolute tolerance, and per method the
-# coarsest bulk and particle resolution and the number of levels. Taken from
-# bench_configs.sensitivity_benchmark1 and sensitivity_benchmark2.
+# coarsest bulk and particle resolution and the number of levels.
 SETTINGS = [
     ('LRM_dynLin_1comp_sensbenchmark1', LINEAR, 'LRM_sensbenchmark1',
      '001', 1, 1e-10, {'FV': (8, None, 4), 'DG': (2, None, 4)}),
