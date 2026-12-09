@@ -10,21 +10,19 @@ meaningful case study.
 
 from addict import Dict
 import numpy as np
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 from src.benchmark_models.setting_Col1D_lin_1comp_benchmark1 import get_column_geometry_configuration
 
 
 def get_model(
-        spatial_method_bulk,
-        spatial_method_particle,
-        refinement=1,
         column_geometry='AXIAL_FLOW_CYLINDER',
         **kwargs):
-    
-    axNElem = 8 * kwargs.get('axRefinement', refinement)
-    parNElem = kwargs.get('parZ', 1)
-    
+    """The physical setting, without a spatial discretization.
+
+    What the column and the particle types are resolved with is stated by the
+    benchmark that runs it, see src/benchmark/settings.
+    """
+
     model = Dict()
     
     model.input.model.nunits = 3
@@ -49,24 +47,6 @@ def get_model(
     column.npartype = kwargs.get('npartype', 1)
     column.par_type_volfrac = 1 if 'par_type_volfrac' not in kwargs else kwargs['par_type_volfrac']
     
-    if spatial_method_bulk > 0:
-        column.discretization.SPATIAL_METHOD = "DG"
-        column.discretization.USE_COLLOCATION_DG = kwargs.get('use_collocation_dg', 1 if column_geometry == 'AXIAL_FLOW_CYLINDER' else 0)
-        column.discretization.POLYDEG = spatial_method_bulk
-        column.discretization.NELEM = axNElem
-    else:
-        column.discretization.SPATIAL_METHOD = "FV"
-        column.discretization.NCOL = axNElem
-        column.discretization.RECONSTRUCTION = 'WENO'
-        column.discretization.weno.BOUNDARY_MODEL = 0
-        column.discretization.weno.WENO_EPS = 1e-10
-        column.discretization.weno.WENO_ORDER = kwargs.get('weno_order', 3)
-        column.discretization.GS_TYPE = 1
-        column.discretization.MAX_KRYLOV = 0
-        column.discretization.MAX_RESTARTS = 10
-        column.discretization.SCHUR_SAFETY = 1.0e-8
-
-    column.discretization.USE_ANALYTIC_JACOBIAN = 1
     column.init_c = [ 0.0 ]
         
     for parType in range(0, column.npartype):
@@ -92,17 +72,6 @@ def get_model(
         else:
             column[particle_group].has_surface_diffusion = 0
             
-        if spatial_method_particle > 0:
-            column[particle_group].discretization.SPATIAL_METHOD = "DG"
-            column[particle_group].discretization.PAR_POLYDEG = spatial_method_particle
-            column[particle_group].discretization.PAR_NELEM = parNElem
-        else:
-            column[particle_group].discretization.SPATIAL_METHOD = "FV"
-            column[particle_group].discretization.NCELLS = parNElem
-            column[particle_group].discretization.FV_BOUNDARY_ORDER = 2
-            
-        column[particle_group].discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-        
         column[particle_group].adsorption.is_kinetic = 1 if 'is_kinetic' not in kwargs else kwargs['is_kinetic'][parType]
         column[particle_group].adsorption.lin_ka = [ 3.55 ] if 'lin_ka' not in kwargs else [kwargs['lin_ka'][parType]]
         column[particle_group].adsorption.lin_kd = [ 0.1 ] if 'lin_kd' not in kwargs else [kwargs['lin_kd'][parType]]
@@ -169,29 +138,7 @@ def get_model(
     
     return model
 
-COLUMN = 'model/unit_001/discretization/'
-PARTICLE = 'model/unit_001/particle_type_*/discretization/'
-
-
-def _method(discretization, path, degree_key):
-    """The signed method a discretization group states, or None."""
-
-    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
-    if not spatial_method:
-        return None
-    if str(spatial_method[0]).upper() == 'FV':
-        return 0
-    return values_at(discretization, path + degree_key)[0]
-
-
 def build(discretization, **model_kwargs):
     """Create the configuration of one resolved discretization."""
-
-    model_kwargs = dict(model_kwargs)
-    model_kwargs.setdefault(
-        'spatial_method_bulk', _method(discretization, COLUMN, 'POLYDEG'))
-    model_kwargs.setdefault(
-        'spatial_method_particle',
-        _method(discretization, PARTICLE, 'PAR_POLYDEG'))
 
     return apply_discretization(get_model(**model_kwargs), discretization)

@@ -14,14 +14,18 @@ import numpy as np
 import copy
 from cadet import Cadet
 
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
 # %% Define system settings in hierarchical format
 
 
-def SMB_model1(nelem, polydeg, exactInt):
+def SMB_model1():
+    """The physical setting, without a spatial discretization.
+
+    What every column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings/column_systems.py.
+    """
 
     ts = 1552
     QD = 4.14e-8
@@ -89,27 +93,6 @@ def SMB_model1(nelem, polydeg, exactInt):
     smb_model.model.unit_004.init_c = [0, 0]
     smb_model.model.unit_004.particle_type_000.init_cp = [0, 0]
     smb_model.model.unit_004.particle_type_000.init_cs = [0, 0]  # salt starts at max capacity
-
-    # Grid cells in column and particle: the most important ones - ensure grid-independent solutions
-    smb_model.model.unit_004.discretization.SPATIAL_METHOD = "DG"
-    smb_model.model.unit_004.discretization.NELEM = nelem
-
-    # Polynomial order
-    smb_model.model.unit_004.discretization.POLYDEG = polydeg
-    # exactInt == 1 requests exact integration DG, i.e. USE_COLLOCATION_DG = 0
-    smb_model.model.unit_004.discretization.USE_COLLOCATION_DG = 0 if exactInt else 1
-
-    smb_model.model.unit_004.discretization.par_disc_type = 'EQUIDISTANT'
-    smb_model.model.unit_004.discretization.use_analytic_jacobian = 1
-    smb_model.model.unit_004.discretization.reconstruction = 'WENO'
-    smb_model.model.unit_004.discretization.gs_type = 1
-    smb_model.model.unit_004.discretization.max_krylov = 0
-    smb_model.model.unit_004.discretization.max_restarts = 10
-    smb_model.model.unit_004.discretization.schur_safety = 1.0e-8
-
-    smb_model.model.unit_004.discretization.weno.boundary_model = 0
-    smb_model.model.unit_004.discretization.weno.weno_eps = 1e-10
-    smb_model.model.unit_004.discretization.weno.weno_order = 3
 
     # Copy column models
     smb_model.model.unit_005 = smb_model.model.unit_004
@@ -324,7 +307,12 @@ def SMB_model1(nelem, polydeg, exactInt):
     return {'input': smb_model}
 
 
-def Cyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
+def Cyclic_model1(analytical_reference=False):
+    """The physical setting, without a spatial discretization.
+
+    What every column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings/column_systems.py.
+    """
 
     # Setting up the model
     Cyclic_model = Cadet()
@@ -377,27 +365,6 @@ def Cyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
     Cyclic_model.root.input.model.unit_001.particle_type_000.init_cp = [0]
     Cyclic_model.root.input.model.unit_001.particle_type_000.init_cs = [
         0]  # salt starts at max capacity
-
-    # Grid cells in column and particle: the most important ones - ensure grid-independent solutions
-    Cyclic_model.root.input.model.unit_001.discretization.SPATIAL_METHOD = "DG"
-    Cyclic_model.root.input.model.unit_001.discretization.NELEM = nelem
-
-    # Polynomial order
-    Cyclic_model.root.input.model.unit_001.discretization.POLYDEG = polydeg
-    # exactInt == 1 requests exact integration DG, i.e. USE_COLLOCATION_DG = 0
-    Cyclic_model.root.input.model.unit_001.discretization.USE_COLLOCATION_DG = 0 if exactInt else 1
-
-    Cyclic_model.root.input.model.unit_001.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-    Cyclic_model.root.input.model.unit_001.discretization.USE_ANALYTIC_JACOBIAN = 1
-    Cyclic_model.root.input.model.unit_001.discretization.RECONSTRUCTION = 'WENO'
-    Cyclic_model.root.input.model.unit_001.discretization.GS_TYPE = 1
-    Cyclic_model.root.input.model.unit_001.discretization.MAX_KRYLOV = 0
-    Cyclic_model.root.input.model.unit_001.discretization.MAX_RESTARTS = 10
-    Cyclic_model.root.input.model.unit_001.discretization.SCHUR_SAFETY = 1.0e-8
-
-    Cyclic_model.root.input.model.unit_001.discretization.weno.BOUNDARY_MODEL = 0
-    Cyclic_model.root.input.model.unit_001.discretization.weno.WENO_EPS = 1e-10
-    Cyclic_model.root.input.model.unit_001.discretization.weno.WENO_ORDER = 3
 
     # Copy column models
     Cyclic_model.root.input.model.unit_002 = copy.deepcopy(
@@ -477,7 +444,12 @@ def Cyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
     return Cyclic_model
 
 
-def Acyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
+def Acyclic_model1(analytical_reference=False):
+    """The physical setting, without a spatial discretization.
+
+    What every column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings/column_systems.py.
+    """
 
     # Setting up the model
     Acyclic_model = Cadet()
@@ -535,27 +507,6 @@ def Acyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
     Acyclic_model.root.input.model.unit_002.particle_type_000.init_cp = [0]
     Acyclic_model.root.input.model.unit_002.particle_type_000.init_cs = [
         0]  # salt starts at max capacity
-
-    # Grid cells in column and particle: the most important ones - ensure grid-independent solutions
-    Acyclic_model.root.input.model.unit_002.discretization.SPATIAL_METHOD = "DG"
-    Acyclic_model.root.input.model.unit_002.discretization.NELEM = nelem
-
-    # Polynomial order
-    Acyclic_model.root.input.model.unit_002.discretization.POLYDEG = polydeg
-    # exactInt == 1 requests exact integration DG, i.e. USE_COLLOCATION_DG = 0
-    Acyclic_model.root.input.model.unit_002.discretization.USE_COLLOCATION_DG = 0 if exactInt else 1
-
-    Acyclic_model.root.input.model.unit_002.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-    Acyclic_model.root.input.model.unit_002.discretization.USE_ANALYTIC_JACOBIAN = 1
-    Acyclic_model.root.input.model.unit_002.discretization.RECONSTRUCTION = 'WENO'
-    Acyclic_model.root.input.model.unit_002.discretization.GS_TYPE = 1
-    Acyclic_model.root.input.model.unit_002.discretization.MAX_KRYLOV = 0
-    Acyclic_model.root.input.model.unit_002.discretization.MAX_RESTARTS = 10
-    Acyclic_model.root.input.model.unit_002.discretization.SCHUR_SAFETY = 1.0e-8
-
-    Acyclic_model.root.input.model.unit_002.discretization.weno.BOUNDARY_MODEL = 0
-    Acyclic_model.root.input.model.unit_002.discretization.weno.WENO_EPS = 1e-10
-    Acyclic_model.root.input.model.unit_002.discretization.weno.WENO_ORDER = 3
 
     # Copy column models
     Acyclic_model.root.input.model.unit_003 = copy.deepcopy(
@@ -673,29 +624,15 @@ def Acyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
 # %% Build from a discretization
 
 SYSTEMS = {
-    'cyclic': (Cyclic_model1, 'unit_001'),
-    'acyclic': (Acyclic_model1, 'unit_002'),
-    'smb': (SMB_model1, 'unit_004'),
+    'cyclic': Cyclic_model1,
+    'acyclic': Acyclic_model1,
+    'smb': SMB_model1,
 }
 
 
 def build(discretization, system):
-    """Create the configuration of one resolved discretization.
+    """Create the configuration of one resolved discretization."""
 
-    Every column of a system is refined together, so the resolution of the
-    first one states it for the whole of it.
-    """
-
-    generator, unit = SYSTEMS[system]
-    path = 'model/' + unit + '/discretization/'
-
-    collocation = values_at(discretization, path + 'USE_COLLOCATION_DG')
-    exact_integration = not collocation or not collocation[0]
-
-    config = generator(
-        values_at(discretization, path + 'NELEM')[0],
-        values_at(discretization, path + 'POLYDEG')[0],
-        1 if exact_integration else 0,
-    )
+    config = SYSTEMS[system]()
 
     return apply_discretization(getattr(config, 'root', config), discretization)

@@ -1,11 +1,16 @@
 import numpy as np
 from addict import Dict
 
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
-def get_model(spatial_method_bulk, spatial_method_particle):
+def get_model():
+    """The physical setting, without a spatial discretization.
+
+    What the column and its two particle types are resolved with is stated by
+    the benchmark that runs it, see src/benchmark/settings.
+    """
+
 
     model = Dict()
     
@@ -111,47 +116,6 @@ def get_model(spatial_method_bulk, spatial_method_particle):
     model.input.model.unit_001.particle_type_001.adsorption.lin_ka = np.array([3.55, 2.0])
     model.input.model.unit_001.particle_type_001.adsorption.lin_kd = np.array([0.1, 1.0])
 
-    # Spatial discretization specifics (some of which will be overwritten)
-    if spatial_method_bulk > 0:
-        model.input.model.unit_001.discretization.SPATIAL_METHOD = 'DG'
-        model.input.model.unit_001.discretization.POLYDEG = spatial_method_bulk
-        model.input.model.unit_001.discretization.NELEM = 1
-    else:
-        model.input.model.unit_001.discretization.SPATIAL_METHOD = 'FV'
-        model.input.model.unit_001.discretization.GS_TYPE = 0
-        model.input.model.unit_001.discretization.MAX_KRYLOV = 10
-        model.input.model.unit_001.discretization.MAX_RESTARTS = 100
-        model.input.model.unit_001.discretization.NCOL = 8
-        model.input.model.unit_001.discretization.RECONSTRUCTION = 'WENO'
-        model.input.model.unit_001.discretization.SCHUR_SAFETY = 0.1
-        model.input.model.unit_001.discretization.weno.BOUNDARY_MODEL = 0
-        model.input.model.unit_001.discretization.weno.WENO_EPS = 1e-10
-        model.input.model.unit_001.discretization.weno.WENO_ORDER = 3
-        
-        
-    model.input.model.unit_001.discretization.USE_ANALYTIC_JACOBIAN = True
-
-    if spatial_method_bulk > 0:
-        model.input.model.unit_001.particle_type_000.discretization.SPATIAL_METHOD = 'DG'
-        model.input.model.unit_001.particle_type_000.discretization.PAR_POLYDEG = spatial_method_particle
-        model.input.model.unit_001.particle_type_000.discretization.PAR_NELEM = 1
-        model.input.model.unit_001.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-        
-        model.input.model.unit_001.particle_type_001.discretization.SPATIAL_METHOD = 'DG'
-        model.input.model.unit_001.particle_type_001.discretization.PAR_POLYDEG = spatial_method_particle
-        model.input.model.unit_001.particle_type_001.discretization.PAR_NELEM = 1
-        model.input.model.unit_001.particle_type_001.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-    else:
-        model.input.model.unit_001.particle_type_000.discretization.SPATIAL_METHOD = 'FV'
-        model.input.model.unit_001.particle_type_000.discretization.NCELLS = 2
-        model.input.model.unit_001.particle_type_000.discretization.FV_BOUNDARY_ORDER = 2
-        model.input.model.unit_001.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-        
-        model.input.model.unit_001.particle_type_001.discretization.SPATIAL_METHOD = 'FV'
-        model.input.model.unit_001.particle_type_001.discretization.NCELLS = 2
-        model.input.model.unit_001.particle_type_001.discretization.FV_BOUNDARY_ORDER = 2
-        model.input.model.unit_001.particle_type_001.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
-    
     # Outlet unit
     model.input.model.unit_002.ncomp = 2
     model.input.model.unit_002.unit_type = 'OUTLET'
@@ -232,9 +196,9 @@ def add_sensitivity_GRMparType2_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_sensbenchmark1(spatial_method_bulk, spatial_method_particle):
+def get_sensbenchmark1():
 
-    model = get_model(spatial_method_bulk, spatial_method_particle)
+    model = get_model()
     if 'sensitivity' in model.keys():
         model['input'].pop('sensitivity', None)
     model = add_sensitivity_GRMparType2_dynLin_1comp_benchmark1(model, 'FILM_DIFFUSION_SEC0')
@@ -247,29 +211,9 @@ def get_sensbenchmark1(spatial_method_bulk, spatial_method_particle):
     return model
 
 
-COLUMN = 'model/unit_001/discretization/'
-PARTICLE = 'model/unit_001/particle_type_*/discretization/'
-
-
-def _method(discretization, path, degree_key):
-    """The signed method a discretization group states."""
-
-    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
-
-    if str(spatial_method[0]).upper() == 'FV':
-        return 0
-
-    return values_at(discretization, path + degree_key)[0]
-
-
 def build(discretization, sensitivity=None, **model_kwargs):
     """Create the configuration of one resolved discretization."""
 
-    bulk = _method(discretization, COLUMN, 'POLYDEG')
-    particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
-
     generator = get_model if sensitivity is None else get_sensbenchmark1
-    config = generator(spatial_method_bulk=bulk,
-                       spatial_method_particle=particle, **model_kwargs)
 
-    return apply_discretization(config, discretization)
+    return apply_discretization(generator(**model_kwargs), discretization)

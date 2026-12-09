@@ -1,17 +1,16 @@
 from addict import Dict
 import numpy as np
 
-from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 
 
-def get_model(
-        spatial_method_bulk,
-        refinement=1,
-        **kwargs):
-    
-    radNElem = 8 * kwargs.get('radRefinement', refinement)
-    
+def get_model(**kwargs):
+    """The physical setting, without a spatial discretization.
+
+    What the column is resolved with is stated by the benchmark that runs it,
+    see src/benchmark/settings.
+    """
+
     model = Dict()
     
     model.input.model.nunits = 3
@@ -57,27 +56,6 @@ def get_model(
     column.par_type_volfrac = 1
     column.col_dispersion = 5.75e-08
     column.init_c = [0.0]
-    
-    column.discretization.USE_ANALYTIC_JACOBIAN = 1
-    if spatial_method_bulk > 0:
-        # A radial flow cylinder has no collocation operator, so
-        # USE_COLLOCATION_DG is written only where a caller asks for it.
-        column.discretization.SPATIAL_METHOD = 'DG'
-        column.discretization.POLYDEG = spatial_method_bulk
-        column.discretization.NELEM = radNElem
-        if 'use_collocation_dg' in kwargs:
-            column.discretization.USE_COLLOCATION_DG = kwargs['use_collocation_dg']
-    else:
-        column.discretization.SPATIAL_METHOD = 'FV'
-        column.discretization.NCOL = radNElem
-        column.discretization.RECONSTRUCTION = "WENO"
-        column.discretization.weno.WENO_ORDER = 3
-        column.discretization.weno.WENO_EPS = 1e-10
-        column.discretization.weno.BOUNDARY_MODEL = 0
-        column.discretization.GS_TYPE = 0
-        column.discretization.MAX_KRYLOV = 10
-        column.discretization.MAX_RESTARTS = 100
-        column.discretization.SCHUR_SAFETY = 0.1
     
     column.particle_type_000.has_film_diffusion = 0
     column.particle_type_000.has_pore_diffusion = 0
@@ -165,9 +143,9 @@ def add_sensitivity_radLRM_dynLin_1comp_benchmark1(model, sensName):
     return model
 
 
-def get_sensbenchmark1(spatial_method_bulk):
-    
-    model = get_model(spatial_method_bulk)
+def get_sensbenchmark1():
+
+    model = get_model()
     model['input'].pop('sensitivity', None)
     model = add_sensitivity_radLRM_dynLin_1comp_benchmark1(model, 'COL_DISPERSION')
     model = add_sensitivity_radLRM_dynLin_1comp_benchmark1(model, 'TOTAL_POROSITY')
@@ -201,21 +179,10 @@ def get_sensbenchmark1(spatial_method_bulk):
 
 
 
-COLUMN = 'model/unit_001/discretization/'
-
-
 def build(discretization, sensitivities=False, **model_kwargs):
     """Create the configuration of one resolved discretization."""
-
-    method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
-
-    if str(method[0]).upper() == 'FV':
-        spatial_method_bulk = 0
-    else:
-        spatial_method_bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
 
     generator = get_sensbenchmark1 if sensitivities else get_model
 
     return apply_discretization(
-        generator(spatial_method_bulk=spatial_method_bulk, **model_kwargs),
-        discretization)
+        generator(**model_kwargs), discretization)
