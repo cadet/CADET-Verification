@@ -107,6 +107,13 @@ SETTINGS = [
      'radGRM_dynLin_1comp_benchmark1_cDG_P3Z128_DGexInt_parP3parZ16.h5', 5, 4),
 ]
 
+# The transport model the error is computed for, per particle.
+TRANSPORT_MODEL = {
+    None: 'LRM',
+    'HOMOGENEOUS_PARTICLE': 'LRMP',
+    'GENERAL_RATE_PARTICLE': 'GRM',
+}
+
 # The coarsest axial resolution of each setting, per method.
 COARSEST = {
     'radLRM_dynLin_1comp': {'FV': 8, 'DG': 2},
@@ -150,7 +157,7 @@ def _register(setting, particle_type, reference, n_levels, method,
             else ('NCELLS' if is_fv else 'PAR_NELEM')),
         n_levels=n_levels,
         reference=REFERENCE_DIR + reference,
-        transport_model='COLUMN_MODEL_1D',
+        transport_model=TRANSPORT_MODEL[particle_type],
         n_comp=1,
         include_sens=sensitivities,
         unit_id='001',

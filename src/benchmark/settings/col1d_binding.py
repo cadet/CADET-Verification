@@ -144,8 +144,9 @@ def particle_type_kwargs(n_particle_types):
                 par_method=0, npartype=n_particle_types)
 
 
-def _register(name, setting_name, model, unit, model_kwargs, baseline_,
-              refine_, n_levels, n_comp, reference=None, n_bound=None):
+def _register(name, setting_name, transport_model, model, unit, model_kwargs,
+              baseline_, refine_, n_levels, n_comp, reference=None,
+              n_bound=None):
 
     return register(Benchmark(
         name=name,
@@ -156,7 +157,7 @@ def _register(name, setting_name, model, unit, model_kwargs, baseline_,
         refine=refine_,
         n_levels=n_levels,
         reference=reference,
-        transport_model='COLUMN_MODEL_1D',
+        transport_model=transport_model,
         n_comp=n_comp,
         n_bound=n_bound,
         unit_id=unit,
@@ -172,12 +173,13 @@ def _register_sma(method):
     bulk = (bulk_fv(8) if is_fv else bulk_dg(method, 4))
     particle = (particle_fv() if is_fv else particle_dg(method))
 
-    for setting_name, particle_type in (
-            ('LRM_reqSMA_4comp_benchmark1', 'EQUILIBRIUM_PARTICLE'),
-            ('LRMP_reqSMA_4comp_benchmark1', 'HOMOGENEOUS_PARTICLE')):
+    for setting_name, transport_model, particle_type in (
+            ('LRM_reqSMA_4comp_benchmark1', 'LRM', 'EQUILIBRIUM_PARTICLE'),
+            ('LRMP_reqSMA_4comp_benchmark1', 'LRMP', 'HOMOGENEOUS_PARTICLE')):
         _register(
             name=setting_name + '_' + tag,
             setting_name=setting_name,
+            transport_model=transport_model,
             model=SMA,
             unit='000',
             model_kwargs={'particle_type': particle_type},
@@ -190,6 +192,7 @@ def _register_sma(method):
     _register(
         name='GRM_reqSMA_4comp_benchmark1_' + tag,
         setting_name='GRM_reqSMA_4comp_benchmark1',
+        transport_model='GRM',
         model=SMA,
         unit='000',
         model_kwargs={'particle_type': 'GENERAL_RATE_PARTICLE'},
@@ -214,6 +217,7 @@ def _register_particle_types(method, n_particle_types):
         name=('GRM_' + str(n_particle_types) + 'parTypeLin_4comp_benchmark1_'
               + ('FV' if is_fv else 'DG')),
         setting_name='GRM_4parTypeLin_4comp_benchmark1',
+        transport_model='GRM',
         model=PARTICLE_TYPES,
         unit='001',
         model_kwargs=particle_type_kwargs(n_particle_types),
@@ -236,6 +240,7 @@ def _register_langmuir(method, abstol, n_elem, n_levels):
     _register(
         name='LRM_langmuir_2comp_benchmark1_' + ('FV' if is_fv else 'DG'),
         setting_name='LRM_langmuir_2comp_benchmark1',
+        transport_model='LRM',
         model=LANGMUIR,
         unit='001',
         model_kwargs={},
