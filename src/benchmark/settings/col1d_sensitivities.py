@@ -105,25 +105,26 @@ def refine(unit, method, has_particle_grid):
     return combine(*axes)
 
 
-# Setting name, the model it belongs to, the study it runs, the unit the
-# column is, the component count, the absolute tolerance, and per method the
-# coarsest bulk and particle resolution and the number of levels.
+# Setting name, the transport model the error is computed for, the model it
+# belongs to, the study it runs, the unit the column is, the component count,
+# the absolute tolerance, and per method the coarsest bulk and particle
+# resolution and the number of levels.
 SETTINGS = [
-    ('LRM_dynLin_1comp_sensbenchmark1', LINEAR, 'LRM_sensbenchmark1',
+    ('LRM_dynLin_1comp_sensbenchmark1', 'LRM', LINEAR, 'LRM_sensbenchmark1',
      '001', 1, 1e-10, {'FV': (8, None, 4), 'DG': (2, None, 4)}),
-    ('LRMP_dynLin_1comp_sensbenchmark1', LINEAR, 'LRMP_sensbenchmark1',
+    ('LRMP_dynLin_1comp_sensbenchmark1', 'LRMP', LINEAR, 'LRMP_sensbenchmark1',
      '001', 1, 1e-10, {'FV': (8, None, 4), 'DG': (2, None, 4)}),
-    ('GRM_dynLin_1comp_sensbenchmark1', LINEAR, 'GRM_sensbenchmark1',
+    ('GRM_dynLin_1comp_sensbenchmark1', 'GRM', LINEAR, 'GRM_sensbenchmark1',
      '001', 1, 1e-10, {'FV': (8, 2, 4), 'DG': (4, 1, 4)}),
-    ('GRM_dynLin_1comp_sensbenchmark2', LINEAR, 'GRM_sensbenchmark2',
+    ('GRM_dynLin_1comp_sensbenchmark2', 'GRM', LINEAR, 'GRM_sensbenchmark2',
      '001', 1, 1e-10, {'FV': (8, 2, 4), 'DG': (4, 1, 4)}),
-    ('LRM_reqSMA_4comp_sensbenchmark1', SMA, 'LRM_sensbenchmark1',
+    ('LRM_reqSMA_4comp_sensbenchmark1', 'LRM', SMA, 'LRM_sensbenchmark1',
      '000', 4, 1e-10, {'FV': (8, None, 4), 'DG': (4, None, 4)}),
-    ('LRMP_reqSMA_4comp_sensbenchmark1', SMA, 'LRMP_sensbenchmark1',
+    ('LRMP_reqSMA_4comp_sensbenchmark1', 'LRMP', SMA, 'LRMP_sensbenchmark1',
      '000', 4, 1e-10, {'FV': (8, None, 4), 'DG': (4, None, 4)}),
-    ('GRM_reqSMA_4comp_sensbenchmark1', SMA, 'GRM_sensbenchmark1',
+    ('GRM_reqSMA_4comp_sensbenchmark1', 'GRM', SMA, 'GRM_sensbenchmark1',
      '000', 4, 1e-8, {'FV': (8, 2, 3), 'DG': (4, 1, 3)}),
-    ('GRMparType2_dynLin_2comp_sensbenchmark1', PARTICLE_TYPES,
+    ('GRMparType2_dynLin_2comp_sensbenchmark1', 'GRM', PARTICLE_TYPES,
      'sensbenchmark1', '001', 2, 1e-8, {'FV': (4, 2, 4), 'DG': (2, 1, 4)}),
 ]
 
@@ -134,8 +135,8 @@ BASELINES = {
 }
 
 
-def _register(setting_name, model, sensitivity, unit, n_comp, abstol,
-              resolutions, method):
+def _register(setting_name, transport_model, model, sensitivity, unit, n_comp,
+              abstol, resolutions, method):
 
     n_elem, n_particle, n_levels = resolutions[method]
 
@@ -148,7 +149,7 @@ def _register(setting_name, model, sensitivity, unit, n_comp, abstol,
         refine=refine(unit, method, n_particle is not None),
         n_levels=n_levels,
         reference=None,
-        transport_model='COLUMN_MODEL_1D',
+        transport_model=transport_model,
         n_comp=n_comp,
         include_sens=True,
         unit_id=unit,
