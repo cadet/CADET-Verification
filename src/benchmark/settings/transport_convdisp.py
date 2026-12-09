@@ -57,6 +57,10 @@ TWO_DIMENSIONAL_SOLVER = {
     'NRAD': 2, 'RADIAL_DISC_TYPE': 'EQUIDISTANT',
 }
 
+TWO_DIMENSIONAL_PARTICLE = {
+    'SPATIAL_METHOD': 'FV', 'NCELLS': 1, 'PAR_DISC_TYPE': ['EQUIDISTANT'],
+}
+
 
 def weno(order, n_col):
 
@@ -82,12 +86,15 @@ def galerkin(polydeg, n_elem):
             'USE_ANALYTIC_JACOBIAN': True, 'USE_MODIFIED_NEWTON': True}
 
 
-def baseline(bulk, time_integrator, solver=None):
+def baseline(bulk, time_integrator, solver=None, particle=None):
 
-    discretization = dict(bulk, **(solver or {}))
+    column = {'discretization': dict(bulk, **(solver or {}))}
+
+    if particle is not None:
+        column['particle_type_000'] = {'discretization': dict(particle)}
 
     return {
-        'model': {'unit_001': {'discretization': discretization}},
+        'model': {'unit_001': column},
         'solver': {'time_integrator': dict(time_integrator)},
     }
 
@@ -128,7 +135,7 @@ def methods(n_col, n_levels, grid, n_elem=2, dg_levels=None, with_weno2=True,
 
 def register_study(setting, file_name, model, entries, reference,
                    transport_model, solver=None, grid_key='GRID_FACES',
-                   n_levels_small=3, n_comp=1, n_bound=0):
+                   n_levels_small=3, n_comp=1, n_bound=0, particle=None):
     """One model, one convergence json, one benchmark per method."""
 
     names = []
@@ -141,7 +148,7 @@ def register_study(setting, file_name, model, entries, reference,
             file_prefix=file_name(label),
             model=(model if grid is None
                    else transport_grids.on_grid(model, grid, key=grid_key)),
-            baseline=baseline(bulk, time_integrator, solver),
+            baseline=baseline(bulk, time_integrator, solver, particle),
             refine=refine_bulk(bulk),
             n_levels=n_levels,
             n_levels_small=n_levels_small,
@@ -204,6 +211,9 @@ TWO_DIMENSIONAL = register_study(
     transport_model='COL2D',
     solver=TWO_DIMENSIONAL_SOLVER,
     grid_key='AXIAL_GRID_FACES',
+    # The 2D column carries a particle type that is not resolved in space and
+    # is therefore not refined, but still states how it is discretized.
+    particle=TWO_DIMENSIONAL_PARTICLE,
 )
 
 
