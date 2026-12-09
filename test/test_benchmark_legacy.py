@@ -105,3 +105,27 @@ def test_extend_appends_row_by_row(config):
     assert config['cadet_config_names'] == ['LRM_dynLin_1comp_benchmark1',
                                             'GRM_dynLin_1comp_benchmark1',
                                             'LRMP_dynLin_1comp_benchmark1']
+
+
+def test_merge_joins_groups_built_apart(config):
+
+    sensitive = legacy.benchmark_config(
+        [registry.get('LRMP_dynLin_1comp_benchmark1_DG')], include_sens=True)
+
+    merged = legacy.merge(config, sensitive)
+
+    assert sorted(merged) == sorted(ROWS)
+    assert merged['cadet_config_names'] == ['LRM_dynLin_1comp_benchmark1',
+                                            'GRM_dynLin_1comp_benchmark1',
+                                            'LRMP_dynLin_1comp_benchmark1']
+    assert merged['include_sens'] == [False, False, True]
+
+
+def test_merge_leaves_what_it_merges_alone(config):
+
+    before = list(config['cadet_config_names'])
+
+    legacy.merge(config, legacy.benchmark_config(
+        [registry.get('LRMP_dynLin_1comp_benchmark1_DG')]))
+
+    assert config['cadet_config_names'] == before
