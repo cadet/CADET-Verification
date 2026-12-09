@@ -137,7 +137,8 @@ def reference_solution(benchmark, data_path=None):
 
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   variant_name='', small_test=False, disambiguate=False,
-                  n_jobs=-1, rerun_sims=True, data_path=None, **kwargs):
+                  n_jobs=-1, rerun_sims=True, data_path=None,
+                  full_refinement=False, **kwargs):
     """Runs one compared series of @p benchmark and writes its convergence data.
 
     Parameters
@@ -161,6 +162,8 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     rerun_sims : bool
         Run the simulations, as opposed to only reading files a previous run
         left behind.
+    full_refinement : bool
+        Run the levels of the study the benchmark is taken from.
 
     Returns
     -------
@@ -171,7 +174,13 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     output_path = Path(output_path)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    discretizations = resolved_levels(benchmark, small_test, variant)
+    # Resolved first: a benchmark that has to make its own reference spends a
+    # level on it and states that it runs one more.
+    reference = reference_solution(benchmark, data_path)
+
+    discretizations = resolved_levels(
+        benchmark, small_test, variant, full_refinement,
+        has_reference=reference is not None)
 
     models = [simulation(benchmark, resolved, output_path, variant_name,
                          disambiguate, save=rerun_sims, cadet_path=cadet_path)
@@ -185,8 +194,6 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
             for model in zip(models))
 
     commit_hash = convergence.get_simulation(names[0]).commit_hash
-
-    reference = reference_solution(benchmark, data_path)
 
     if reference is None:
         # The finest level is the reference and leaves the convergence table,
