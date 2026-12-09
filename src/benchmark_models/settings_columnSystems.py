@@ -14,6 +14,9 @@ import numpy as np
 import copy
 from cadet import Cadet
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
 
 # %% Define system settings in hierarchical format
 
@@ -665,3 +668,34 @@ def Acyclic_model1(nelem, polydeg, exactInt, analytical_reference=False):
     Acyclic_model.root.input['return'].unit_006 = Acyclic_model.root.input['return'].unit_002
 
     return Acyclic_model
+
+
+# %% Build from a discretization
+
+SYSTEMS = {
+    'cyclic': (Cyclic_model1, 'unit_001'),
+    'acyclic': (Acyclic_model1, 'unit_002'),
+    'smb': (SMB_model1, 'unit_004'),
+}
+
+
+def build(discretization, system):
+    """Create the configuration of one resolved discretization.
+
+    Every column of a system is refined together, so the resolution of the
+    first one states it for the whole of it.
+    """
+
+    generator, unit = SYSTEMS[system]
+    path = 'model/' + unit + '/discretization/'
+
+    collocation = values_at(discretization, path + 'USE_COLLOCATION_DG')
+    exact_integration = not collocation or not collocation[0]
+
+    config = generator(
+        values_at(discretization, path + 'NELEM')[0],
+        values_at(discretization, path + 'POLYDEG')[0],
+        1 if exact_integration else 0,
+    )
+
+    return apply_discretization(getattr(config, 'root', config), discretization)
