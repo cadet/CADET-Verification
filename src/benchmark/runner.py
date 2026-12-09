@@ -44,17 +44,23 @@ def resolved_levels(benchmark, small_test=False, variant=None,
 
 
 def simulation(benchmark, discretization, output_path, variant_name='',
-               disambiguate=False, save=True, cadet_path=None):
+               disambiguate=False, save=True, cadet_path=None,
+               include_sens=None):
     """The Cadet object of one level, saved under its own name.
 
     The installation is named here rather than left to be found on the PATH,
     since a benchmark measures particular builds and the one that writes a file
-    should be the one that runs it.
+    should be the one that runs it. ``include_sens`` of None takes what the
+    benchmark declares; a run that switches the sensitivities of all of its
+    settings on at once states it instead.
     """
 
     config = build(benchmark.model, discretization, **dict(benchmark.model_kwargs))
 
-    if not benchmark.include_sens and 'sensitivity' in config['input']:
+    if include_sens is None:
+        include_sens = benchmark.include_sens
+
+    if not include_sens and 'sensitivity' in config['input']:
         config = copy.deepcopy(config)
         config['input'].pop('sensitivity')
 
@@ -140,7 +146,9 @@ def reference_solution(benchmark, data_path=None, use_reference=True):
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   variant_name='', small_test=False, disambiguate=False,
                   n_jobs=-1, rerun_sims=True, data_path=None,
-                  full_refinement=False, use_reference=True, **kwargs):
+                  full_refinement=False, use_reference=True,
+                  include_sens=None, reference=None, solution_unit=None,
+                  **kwargs):
     """Runs one compared series of @p benchmark and writes its convergence data.
 
     Parameters
@@ -169,6 +177,15 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     use_reference : bool
         Compare against the reference the benchmark states. False compares
         against the finest level, for a run without the reference data.
+    include_sens : bool or None
+        Compute the sensitivities a setting defines. None takes what the
+        benchmark declares.
+    reference : np.ndarray or None
+        A loaded solution to compare against instead of the one the benchmark
+        names, for a second analysis of the same simulations.
+    solution_unit : str or None
+        The unit the solution is read at, where that is not the one the
+        benchmark names.
 
     Returns
     -------
@@ -181,14 +198,19 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     # Resolved first: a benchmark that has to make its own reference spends a
     # level on it and states that it runs one more.
-    reference = reference_solution(benchmark, data_path, use_reference)
+    if reference is None:
+        reference = reference_solution(benchmark, data_path, use_reference)
+
+    if solution_unit is None:
+        solution_unit = benchmark.solution_unit
 
     discretizations = resolved_levels(
         benchmark, small_test, variant, full_refinement,
         has_reference=reference is not None)
 
     models = [simulation(benchmark, resolved, output_path, variant_name,
-                         disambiguate, save=rerun_sims, cadet_path=cadet_path)
+                         disambiguate, save=rerun_sims, cadet_path=cadet_path,
+                         include_sens=include_sens)
               for resolved in discretizations]
 
     names = [model.filename for model in models]
@@ -218,7 +240,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
         par_method=axes['par'][0], par_cells=axes['par'][1],
         rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
         exact_name=reference,
-        unit=benchmark.solution_unit,
+        unit=solution_unit,
         which=benchmark.which,
         incl_min_val=True,
         transport_model=benchmark.transport_model,
@@ -253,7 +275,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     write_sensitivity_data(
         benchmark, models[0].root['input'], output_path, result_path, group,
-        names, reference, axes, commit_hash, **kwargs)
+        names, reference, axes, commit_hash, solution_unit, **kwargs)
 
     return result_path
 
@@ -270,13 +292,16 @@ def sensitivity_names(config):
 
     def name(index):
         parameter = sensitivity['param_%03d' % index]
-        return str(parameter.get('sens_name') or parameter.get('SENS_NAME'))
+        stated = parameter.get('sens_name') or parameter.get('SENS_NAME')
+
+        return (stated.decode() if isinstance(stated, bytes) else str(stated))
 
     return [name(index) for index in range(count)]
 
 
 def write_sensitivity_data(benchmark, config, output_path, result_path, group,
-                           names, reference, axes, commit_hash, **kwargs):
+                           names, reference, axes, commit_hash, solution_unit,
+                           **kwargs):
     """One convergence table per differentiated parameter.
 
     The sensitivities are a second series computed from the same simulations,
@@ -292,7 +317,7 @@ def write_sensitivity_data(benchmark, config, output_path, result_path, group,
             par_method=axes['par'][0], par_cells=axes['par'][1],
             rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
             exact_name=reference,
-            unit=benchmark.solution_unit,
+            unit=solution_unit,
             which='sens_' + benchmark.which,
             incl_min_val=True,
             transport_model=None, ncomp=None, nbound=None,
@@ -310,6 +335,30 @@ def write_sensitivity_data(benchmark, config, output_path, result_path, group,
         bench_func.write_result_json(
             str(result_path), group, table,
             sub_group='sens_' + sens_name, is_dict=True)
+
+
+def compared_simulations(benchmark, output_path, small_test=False,
+                         variant=None, variant_name='', disambiguate=False,
+                         data_path=None, use_reference=True,
+                         full_refinement=False):
+    """The simulation files of the levels a run compares, coarsest first.
+
+    Without running anything, for a script that goes back to the solutions a
+    run has written. A benchmark that makes its own reference spends its
+    finest level on it, which is not one of the compared ones.
+    """
+
+    reference = reference_solution(benchmark, data_path, use_reference)
+
+    names = [
+        simulation(benchmark, resolved, output_path, variant_name,
+                   disambiguate, save=False).filename
+        for resolved in resolved_levels(
+            benchmark, small_test, variant, full_refinement,
+            has_reference=reference is not None)
+    ]
+
+    return names if reference is not None else names[:-1]
 
 
 def run_benchmarks(benchmarks, output_path, **kwargs):

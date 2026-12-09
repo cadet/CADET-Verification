@@ -33,8 +33,7 @@ full_refinement restores the sweeps of the publication.
 import os
 from pathlib import Path
 
-import src.bench_func as bench_func
-from src.benchmark import legacy, registry
+from src.benchmark import registry, runner
 from src.benchmark.settings import geometry_performance
 
 
@@ -66,27 +65,12 @@ def geometry_performance_tests(n_jobs, small_test, output_path, cadet_path,
 
     os.makedirs(output_path, exist_ok=True)
 
-    config = legacy.benchmark_config(
+    runner.run_benchmarks(
         registry.select(geometry_performance.registered_names()),
-        small_test=small_test, ref_filepath=_reference_data_path_,
-        full_refinement=full_refinement)
-
-    bench_func.run_convergence_analysis(
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=config['cadet_config_jsons'],
-        cadet_config_names=config['cadet_config_names'],
-        include_sens=config['include_sens'],
-        ref_files=config['ref_files'],
-        unit_IDs=config['unit_IDs'],
-        refinement_IDs=config['refinement_ID'],
-        which=config['which'],
-        ax_methods=config['ax_methods'],
-        ax_discs=config['ax_discs'],
-        par_methods=config['par_methods'],
-        par_discs=config['par_discs'],
-        idas_abstol=config['idas_abstol'],
+        small_test=small_test,
         n_jobs=n_jobs,
-        rerun_sims=True,
-        disc_refinement_functions=config['disc_refinement_functions'],
+        data_path=_reference_data_path_,
+        full_refinement=full_refinement,
     )

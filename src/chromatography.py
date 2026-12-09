@@ -9,9 +9,9 @@ This script defines chromatography tests.
 import os
 from pathlib import Path
 
-import src.bench_configs as bench_configs
-import src.bench_func as bench_func
-from src.benchmark import legacy
+from src.benchmark import registry, runner
+from src.benchmark.settings import col1d_binding, radcol1d_lin_1comp
+from src.bench_configs import LIN_1COMP_DG_BENCHMARKS, LIN_1COMP_FV_BENCHMARKS
 
 
 # %% Reference data paths
@@ -29,37 +29,33 @@ def chromatography_tests(n_jobs, small_test, sensitivities,
 
     # The radial benchmarks define their own sensitivity settings, where the
     # axial ones switch sensitivities on for the settings they already have.
-    config = legacy.merge(
-        bench_configs.radial_flow_benchmark_fv(
-            small_test=small_test, ref_filepath=reference_data_path),
-        bench_configs.radial_flow_benchmark_dg(
-            small_test=small_test, ref_filepath=reference_data_path),
-        bench_configs.axial_flow_benchmark_fv(
-            small_test=small_test, sensitivities=sensitivities,
-            ref_filepath=reference_data_path),
-        bench_configs.axial_flow_benchmark_dg(
-            small_test=small_test, sensitivities=sensitivities,
-            ref_filepath=reference_data_path),
-        )
+    radial = (radcol1d_lin_1comp.registered_names(
+                  'FV', sensitivities=sensitivities)
+              + radcol1d_lin_1comp.registered_names(
+                  'DG', sensitivities=sensitivities))
 
-    bench_func.run_convergence_analysis(
+    axial = (LIN_1COMP_FV_BENCHMARKS
+             + col1d_binding.registered_names('FV', small_test=small_test)
+             + LIN_1COMP_DG_BENCHMARKS
+             + col1d_binding.registered_names('DG', small_test=small_test))
+
+    runner.run_benchmarks(
+        registry.select(radial),
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=config['cadet_config_jsons'],
-        cadet_config_names=config['cadet_config_names'],
-        include_sens=config['include_sens'],
-        ref_files=config['ref_files'],
-        unit_IDs=config['unit_IDs'],
-        refinement_IDs=config['refinement_ID'],
-        which=config['which'],
-        ax_methods=config['ax_methods'],
-        ax_discs=config['ax_discs'],
-        par_methods=config['par_methods'],
-        par_discs=config['par_discs'],
-        idas_abstol=config['idas_abstol'],
+        small_test=small_test,
         n_jobs=n_jobs,
-        rerun_sims=True,
-        disc_refinement_functions=config['disc_refinement_functions']
+        data_path=reference_data_path,
+    )
+
+    runner.run_benchmarks(
+        registry.select(axial),
+        output_path=output_path,
+        cadet_path=cadet_path,
+        small_test=small_test,
+        n_jobs=n_jobs,
+        data_path=reference_data_path,
+        include_sens=sensitivities,
         # For which='bulk', exactly one of the following two must be given:
         #
         # time_point: solution time index at which spatial error norms are

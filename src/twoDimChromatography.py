@@ -16,8 +16,7 @@ import shutil
 from pathlib import Path
 
 import src.utility.convergence as convergence
-import src.bench_func as bench_func
-from src.benchmark import legacy, registry
+from src.benchmark import registry, runner
 from src.benchmark.settings import grm2d_lin_1comp
 
 
@@ -61,34 +60,20 @@ def GRM2D_linBnd_tests(
 
     n_settings = len(benchmarks)
 
-    # %% create benchmark configurations
-
-    config = legacy.benchmark_config(
-        benchmarks, small_test=small_test, ref_filepath=_data_path_)
-
-    config_names = config['cadet_config_names']
+    config_names = [benchmark.setting for benchmark in benchmarks]
 
     # %% Run convergence analysis
 
-    bench_func.run_convergence_analysis(
+    runner.run_benchmarks(
+        benchmarks,
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=config['cadet_config_jsons'],
-        cadet_config_names=config['cadet_config_names'],
-        include_sens=config['include_sens'],
-        ref_files=config['ref_files'],
-        unit_IDs=config['unit_IDs'],
-        which=config['which'],
-        ax_methods=config['ax_methods'], ax_discs=config['ax_discs'],
-        rad_methods=config['rad_methods'], rad_discs=config['rad_discs'],
-        par_methods=config['par_methods'], par_discs=config['par_discs'],
-        idas_abstol=config['idas_abstol'],
+        small_test=small_test,
         n_jobs=n_jobs,
-        rad_inlet_profile=None,
+        data_path=_data_path_,
         rerun_sims=rerun_sims,
-        refinement_IDs=config['refinement_ID'],
-        disc_refinement_functions=config['disc_refinement_functions'],
-        analytical_reference=use_analytical_reference
+        rad_inlet_profile=None,
+        analytical_reference=use_analytical_reference,
     )
 
     # For the analytical solution, we compute the discrete norm of the errors from each zone
@@ -132,33 +117,22 @@ def GRM2D_linBnd_tests(
                     )]
                 )
 
-            unit_IDs = [str(4 + target_zone).zfill(3)] * \
-                n_settings  # 4 + target_zone
-
-            ref_files = [[ref] for ref in references]
-
-            bench_func.run_convergence_analysis(
-                output_path=output_path,
-                cadet_path=cadet_path,
-                cadet_configs=config['cadet_config_jsons'],
-                cadet_config_names=config_names,
-                include_sens=config['include_sens'],
-                ref_files=ref_files,
-                unit_IDs=unit_IDs,
-                which=config['which'],
-                ax_methods=config['ax_methods'], ax_discs=config['ax_discs'],
-                rad_methods=config['rad_methods'],
-                rad_discs=config['rad_discs'],
-                par_methods=config['par_methods'],
-                par_discs=config['par_discs'],
-                idas_abstol=config['idas_abstol'],
-                n_jobs=n_jobs,
-                rad_inlet_profile=None,
-                rerun_sims=False,
-                refinement_IDs=config['refinement_ID'],
-                disc_refinement_functions=config['disc_refinement_functions'],
-                analytical_reference=use_analytical_reference
-            )
+            # The same simulations, compared at the port of this zone against
+            # the reference solution there.
+            for benchmark, port_reference in zip(benchmarks, references):
+                runner.run_benchmark(
+                    benchmark,
+                    output_path=output_path,
+                    cadet_path=cadet_path,
+                    small_test=small_test,
+                    n_jobs=n_jobs,
+                    data_path=_data_path_,
+                    rerun_sims=False,
+                    reference=port_reference,
+                    solution_unit=str(4 + target_zone).zfill(3),
+                    rad_inlet_profile=None,
+                    analytical_reference=use_analytical_reference,
+                )
 
             # save new results under new name for corresponding port
 

@@ -8,36 +8,26 @@ This script defines chromatography sensitivity tests.
 # %% Include packages
 import os
 import re
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 
 import src.utility.convergence as convergence
-import src.bench_configs as bench_configs
-import src.bench_func as bench_func
-from src.benchmark import legacy
+from src.benchmark import registry, runner
+from src.benchmark.settings import col1d_sensitivities, radcol1d_lin_1comp
 
 # %% Run with CADET-RDM
 
 
-def sensitivity_benchmarks(small_test):
-    """The settings this script runs, and afterwards plots.
+RADIAL = radcol1d_lin_1comp.registered_names('FV', sensitivities=True)
 
-    The radial benchmarks define their own sensitivity settings and always run
-    the short sweep: what is assessed here is the sensitivity itself, not its
-    order of convergence.
-    """
-
-    return legacy.merge(
-        bench_configs.radial_flow_benchmark_fv(
-            small_test=True, sensitivities=True),
-        bench_configs.sensitivity_benchmark1(
-            spatial_method="FV", small_test=small_test),
-        bench_configs.sensitivity_benchmark1(
-            spatial_method="DG", small_test=small_test),
-        bench_configs.sensitivity_benchmark2(
-            spatial_method="FV", small_test=small_test),
-        bench_configs.sensitivity_benchmark2(
-            spatial_method="DG", small_test=small_test),
-        )
+AXIAL = [
+    name
+    for with_particle_types in (False, True)
+    for method in ('FV', 'DG')
+    for name in col1d_sensitivities.registered_names(
+        method, with_particle_types=with_particle_types)
+]
 
 
 def chromatography_sensitivity_tests(
@@ -45,53 +35,38 @@ def chromatography_sensitivity_tests(
 
     os.makedirs(output_path, exist_ok=True)
 
-    config = sensitivity_benchmarks(small_test)
+    # The radial benchmarks define their own sensitivity settings and always
+    # run the short sweep: what is assessed here is the sensitivity itself,
+    # not its order of convergence.
+    radial = registry.select(RADIAL)
+    axial = registry.select(AXIAL)
 
-    bench_func.run_convergence_analysis(
-        output_path=output_path,
-        cadet_path=cadet_path,
-        cadet_configs=config['cadet_config_jsons'],
-        cadet_config_names=config['cadet_config_names'],
-        include_sens=config['include_sens'],
-        ref_files=config['ref_files'],
-        unit_IDs=config['unit_IDs'],
-        refinement_IDs=config['refinement_ID'],
-        which=config['which'],
-        ax_methods=config['ax_methods'],
-        ax_discs=config['ax_discs'],
-        par_methods=config['par_methods'],
-        par_discs=config['par_discs'],
-        idas_abstol=config['idas_abstol'],
-        n_jobs=n_jobs,
-        rerun_sims=True,
-        disc_refinement_functions=config['disc_refinement_functions']
-    )
+    # Every setting here is compared against its own finest level: what the
+    # stored references cover is the solution, not its sensitivities.
+    runner.run_benchmarks(
+        radial, output_path=output_path, cadet_path=cadet_path,
+        small_test=True, n_jobs=n_jobs, use_reference=False)
+
+    runner.run_benchmarks(
+        axial, output_path=output_path, cadet_path=cadet_path,
+        small_test=small_test, n_jobs=n_jobs, use_reference=False)
 
     #%% Plot the sensitivities for easy assessment
 
-    cadet_config_names = config['cadet_config_names']
-    ax_methods = config['ax_methods']
-    ax_discs = config['ax_discs']
-    par_methods = config['par_methods']
-    par_discs = config['par_discs']
+    plotted = (
+        [(benchmark, True) for benchmark in radial]
+        + [(benchmark, small_test) for benchmark in axial]
+    )
 
-    for modelIdx in range(len(cadet_config_names)):
-    
-        if par_methods[modelIdx][-1] is None:
-            
-            settingName = convergence.generate_1D_name(
-                cadet_config_names[modelIdx],
-                ax_methods[modelIdx][-1], ax_discs[modelIdx][0][-1]
-                )
-            
-        else:
-            
-            settingName = convergence.generate_GRM_name(cadet_config_names[modelIdx],
-            ax_methods[modelIdx][-1], ax_discs[modelIdx][0][-1],
-            par_methods[modelIdx][-1], par_discs[modelIdx][0][-1])
-            
-        
-        name = str(output_path) + '/' + settingName
+    for benchmark, reduced in plotted:
+
+        # The finest of the levels that were compared, which is the one the
+        # sensitivity is read off.
+        name = runner.compared_simulations(
+            benchmark, output_path, small_test=reduced, use_reference=False)[-1]
+
+        settingName = Path(name).name
+
         sensDict = convergence.get_simulation(name).root.input.sensitivity
         nSens = sensDict['nsens']
         
