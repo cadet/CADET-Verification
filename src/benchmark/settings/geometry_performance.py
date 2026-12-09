@@ -1,0 +1,171 @@
+# -*- coding: utf-8 -*-
+"""The column geometry performance benchmarks, as benchmark definitions.
+
+Two chromatography settings of Breuer et al. (2023),
+doi:10.1016/j.compchemeng.2023.108340, run in the radial flow cylinder shell
+and in the frustum with the WENO finite volume scheme and DG of polynomial
+degrees three to five. What they measure is not the order of convergence but
+what a method costs to reach a given approximation error, which is why every
+method of a setting is measured against the same stored reference: run times
+compare only at errors against one solution. A setting whose reference is
+missing falls back to self-convergence, and then runs a level more, since the
+finest level becomes the reference instead of a measurement.
+
+The sweeps of the publication take days. ``n_levels`` is what a verification
+run affords and ``n_levels_full`` is what the publication reports; the levels
+in between come off the fine end, where the cost sits, which is why the finite
+volume sweeps give up one more than the DG ones.
+
+The baselines leave USE_COLLOCATION_DG out, as the geometry transport
+benchmarks do: a collocation operator bakes a constant coefficient into its
+operators, so neither of these geometries can use one, and the model derives
+that from its geometry rather than from the refinement.
+"""
+
+from src.benchmark.definition import Benchmark
+from src.benchmark.discretization import dyadic
+from src.benchmark.registry import register
+from src.benchmark_models import setting_Col1D_SMA_4comp_LWE_benchmark1
+from src.benchmark_models import setting_Col1D_langLRM_2comp_benchmark1
+
+
+GEOMETRIES = {'RADIAL_FLOW_CYLINDER_SHELL': 'radial',
+              'AXIAL_FLOW_FRUSTUM': 'frustum'}
+
+METHODS = [0, 3, 4, 5]
+
+SMALL_TEST_LEVELS = 3
+
+FV_SOLVER = {
+    'RECONSTRUCTION': 'WENO',
+    'weno': {'BOUNDARY_MODEL': 0, 'WENO_EPS': 1e-10, 'WENO_ORDER': 3},
+    'GS_TYPE': 1,
+    'MAX_KRYLOV': 0,
+    'MAX_RESTARTS': 10,
+    'SCHUR_SAFETY': 1.0e-8,
+    'USE_ANALYTIC_JACOBIAN': 1,
+}
+
+AXIAL_FV = 'NCOL'
+AXIAL_DG = 'NELEM'
+
+
+# Setting: the model, its unit, the transport model, the number of components,
+# the absolute tolerance, the name the geometry prefix is put in front of, and
+# the model keyword arguments. The general rate model of the publication is
+# left out,
+# since its sweeps refine the bulk and the particle grid at once and cost
+# accordingly, and so is the axial cylinder, whose settings the axial
+# chromatography benchmarks already cover.
+SETTINGS = {
+    'sma_lrmp': (
+        setting_Col1D_SMA_4comp_LWE_benchmark1, '000', 'LRMP', 4, 1e-12,
+        'LRMP_reqSMA_4comp_benchmark1',
+        dict(particle_type='HOMOGENEOUS_PARTICLE'),
+    ),
+    'langmuir': (
+        setting_Col1D_langLRM_2comp_benchmark1, '001', 'LRM', 2, 1e-10,
+        'LRM_langmuir_2comp_benchmark1',
+        dict(col_dispersion=1e-7),
+    ),
+}
+
+# Per method, the resolution of the coarsest level, the levels a verification
+# run affords and the levels of the publication. Table S5 and the left panel of
+# Fig. 7 list the Langmuir sweeps, Fig. 5 the SMA ones.
+SWEEPS = {
+    'sma_lrmp': {0: (4, 6, 8), 3: (2, 3, 4), 4: (2, 3, 4), 5: (1, 3, 4)},
+    'langmuir': {0: (32, 10, 12), 3: (8, 7, 8), 4: (8, 7, 8), 5: (8, 7, 8)},
+}
+
+
+def method_tag(method):
+    """How a spatial method is written in a benchmark name."""
+
+    return 'FV' if method == 0 else 'DG_P' + str(method)
+
+
+def path(unit_id, key):
+    """A discretization path of the column of a setting."""
+
+    return 'model/unit_' + unit_id + '/discretization/' + key
+
+
+def baseline(method, n_elem, unit_id, abstol):
+    """A complete discretization of one spatial method."""
+
+    if method == 0:
+        bulk = dict(FV_SOLVER, SPATIAL_METHOD='FV', NCOL=n_elem)
+    else:
+        bulk = {'SPATIAL_METHOD': 'DG', 'POLYDEG': method, 'NELEM': n_elem,
+                'USE_ANALYTIC_JACOBIAN': 1}
+
+    return {
+        'model': {'unit_' + unit_id: {'discretization': bulk}},
+        'solver': {'time_integrator': {
+            'ABSTOL': abstol, 'RELTOL': abstol * 100, 'ALGTOL': abstol * 100}},
+    }
+
+
+_RESOLVED = {}
+
+
+def reference(setting, geometry):
+    """A resolver for the one reference every method of a setting shares.
+
+    Resolved once per setting, so that the methods compare against one loaded
+    solution and the lookup reports itself once.
+    """
+
+    def resolve(data_path):
+        key = (setting, geometry, str(data_path))
+
+        if key not in _RESOLVED:
+            # Imported here: bench_configs owns the reference lookup and
+            # imports this package.
+            from src import bench_configs
+
+            _RESOLVED[key] = bench_configs.geometry_reference_simulation(
+                setting, geometry, data_path)
+
+        return _RESOLVED[key]
+
+    return resolve
+
+
+REGISTERED = []
+
+
+def registered_names():
+    """Every benchmark this module registers, in registration order."""
+
+    return [benchmark.name for benchmark in REGISTERED]
+
+
+for _setting, (_model, _unit, _transport, _n_comp, _abstol, _name, _kwargs) \
+        in SETTINGS.items():
+
+    for _geometry, _prefix in GEOMETRIES.items():
+
+        for _method in METHODS:
+
+            _n_elem, _n_levels, _n_levels_full = SWEEPS[_setting][_method]
+
+            REGISTERED.append(register(Benchmark(
+                name=_prefix + '_' + _name + '_' + method_tag(_method),
+                setting_name=_prefix + '_' + _name,
+                model=_model,
+                model_kwargs=dict(_kwargs, column_geometry=_geometry),
+                baseline=baseline(_method, _n_elem, _unit, _abstol),
+                refine=dyadic(
+                    path(_unit, AXIAL_FV if _method == 0 else AXIAL_DG)),
+                n_levels=_n_levels,
+                n_levels_small=SMALL_TEST_LEVELS,
+                n_levels_full=_n_levels_full,
+                extra_level_without_reference=True,
+                reference=reference(_setting, _geometry),
+                transport_model=_transport,
+                which='outlet',
+                n_comp=_n_comp,
+                unit_id=_unit,
+            )))
