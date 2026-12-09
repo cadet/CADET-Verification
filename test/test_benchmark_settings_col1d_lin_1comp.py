@@ -98,12 +98,13 @@ def test_the_coarsest_simulation_keeps_its_name(name, expected):
 @pytest.mark.parametrize('name, expected', [
     ('LRM_dynLin_1comp_benchmark1_DG', 'DG_P3'),
     ('LRMP_dynLin_1comp_benchmark1_DG', 'DG_P3'),
-    ('GRM_dynLin_1comp_benchmark1_DG', 'DG_P3parP3nonEq'),
-    ('GRMsd_dynLin_1comp_benchmark1_DG', 'DG_P3parP3nonEq'),
+    # The particle grids are equidistant, so no group carries a nonEq suffix.
+    ('GRM_dynLin_1comp_benchmark1_DG', 'DG_P3parP3'),
+    ('GRMsd_dynLin_1comp_benchmark1_DG', 'DG_P3parP3'),
     ('LRM_dynLin_1comp_benchmark1_FV', 'FVWENO3'),
     ('LRMP_dynLin_1comp_benchmark1_FV', 'FVWENO3'),
-    ('GRM_dynLin_1comp_benchmark1_FV', 'FVWENO3parFVnonEq'),
-    ('GRMsd_dynLin_1comp_benchmark1_FV', 'FVWENO3parFVnonEq'),
+    ('GRM_dynLin_1comp_benchmark1_FV', 'FVWENO3'),
+    ('GRMsd_dynLin_1comp_benchmark1_FV', 'FVWENO3'),
 ])
 def test_the_convergence_group_keeps_its_name(name, expected):
 

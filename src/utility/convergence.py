@@ -2546,8 +2546,18 @@ def generate_parDisc_name(disc, bulkDiscName=None):
     
     suffix = ""
     
-    if get_case_insensitive(disc, 'PAR_DISC_TYPE') is not None:
-        suffix = "" if get_case_insensitive(disc, 'PAR_DISC_TYPE') == "EQUIDISTANT_PAR" else "nonEq"
+    par_disc_type = get_case_insensitive(disc, 'PAR_DISC_TYPE')
+
+    # EQUIDISTANT_PAR is the spelling of older files. It names an equidistant
+    # grid just as EQUIDISTANT does, which is what CADET-Core gave those files,
+    # since it never recognized the value and fell back to the default.
+    if par_disc_type is not None:
+        if not isinstance(par_disc_type, str) and len(par_disc_type) == 1:
+            par_disc_type = par_disc_type[0]
+        if isinstance(par_disc_type, bytes):
+            par_disc_type = par_disc_type.decode('utf-8')
+        suffix = "" if par_disc_type in (
+            "EQUIDISTANT", "EQUIDISTANT_PAR") else "nonEq"
     
     if name == "parFV":
         if suffix == "" and re.search("FV", bulkDiscName):
