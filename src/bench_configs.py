@@ -17,6 +17,7 @@ import src.utility.convergence as convergence
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
 from src.benchmark.settings import col1d_sensitivities
+from src.benchmark.settings import column_systems
 from src.benchmark.settings import radcol1d_lin_1comp
 
 from src.benchmark_models import settings_2Dchromatography
@@ -1158,131 +1159,16 @@ def smb1_systems_tests(n_jobs, database_path, output_path,
     return benchmark_config
 
 
-def cyclic_systems_tests(n_jobs, output_path,
-                         cadet_path, small_test=False, **kwargs):
+def column_systems_tests(small_test=False, ref_filepath=None):
+    """The cyclic, the acyclic and the SMB network, in that order."""
 
-    # The analytical reference for the cyclic case has only ~1e-8 accuracy
-    # Note that there is no proven error bound for the cyclic case, only estimations
-    nDisc = 5 if kwargs.get('analytical_reference', False) else 7
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            settings_columnSystems.Cyclic_model1(
-                nDisc, 4, 1, analytical_reference=kwargs.get('analytical_reference', False))
-        ],
-        'include_sens': [
-            False
-        ],
-        'ref_files': [
-            [None]
-        ],
-        'unit_IDs': [
-            '002' if kwargs.get('analytical_reference', False) else '003'
-        ],
-        'which': [
-            'outlet'
-        ],
-        'idas_abstol': [
-            [1e-12]
-        ],
-        'ax_methods': [
-            [2]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(1, nDisc)]
-        ],
-        'par_methods': [
-            [None]
-        ],
-        'par_discs': [
-            [None]
-        ]
-    }
-
-    return benchmark_config
-
-
-def acyclic_systems_tests(n_jobs, output_path,
-                          cadet_path, small_test=False, **kwargs):
-
-    nDisc = 5 if small_test else 5
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            settings_columnSystems.Acyclic_model1(
-                nDisc, 4, 1, analytical_reference=kwargs.get('analytical_reference', False))
-        ],
-        'include_sens': [
-            False
-        ],
-        'ref_files': [
-            [None]
-        ],
-        'unit_IDs': [
-            '006'
-        ],
-        'which': [
-            'outlet'
-        ],
-        'idas_abstol': [
-            [1e-12]
-        ],
-        'ax_methods': [
-            [3]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(4, nDisc)]
-        ],
-        'par_methods': [
-            [None]
-        ],
-        'par_discs': [
-            [None]
-        ]
-    }
-
-    return benchmark_config
-
-
-def smb_systems_tests(n_jobs, output_path,
-                       cadet_path, small_test=False, **kwargs):
-
-    nDisc = 3 if small_test else 6
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            settings_columnSystems.SMB_model1(nDisc, 3, 1)
-        ],
-        'include_sens': [
-            False
-        ],
-        'ref_files': [
-            [None]
-        ],
-        'unit_IDs': [
-            '003'
-        ],
-        'which': [
-            'outlet'
-        ],
-        'idas_abstol': [
-            [1e-10]
-        ],
-        'ax_methods': [
-            [3]
-        ],
-        'ax_discs': [
-            [bench_func.disc_list(3, nDisc)]
-        ],
-        'par_methods': [
-            [None]
-        ],
-        'par_discs': [
-            [None]
-        ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select([
+            column_systems.CYCLIC.name,
+            column_systems.ACYCLIC.name,
+            column_systems.SMB.name,
+        ]),
+        small_test=small_test, ref_filepath=ref_filepath)
 
 
 def merge_benchmark(benchmark_config1, benchmark_config2):
