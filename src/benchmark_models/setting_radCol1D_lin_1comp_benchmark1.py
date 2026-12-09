@@ -1,6 +1,10 @@
 import numpy as np
 from addict import Dict
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
+
 def get_model(
         spatial_method_bulk,
         particle_type,
@@ -286,3 +290,30 @@ def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_par):
 
 
 
+
+
+COLUMN = 'model/unit_001/discretization/'
+PARTICLE = 'model/unit_001/particle_type_*/discretization/'
+
+def build(discretization, particle_type, sensitivities=False, **model_kwargs):
+    """Create the configuration of one resolved discretization.
+
+    The generator writes a finite volume bulk operator and refuses any other,
+    so a discontinuous Galerkin study states its operator in the
+    discretization and replaces the one written here.
+    """
+
+    if particle_type == 'GENERAL_RATE_PARTICLE':
+        polydeg = values_at(discretization, PARTICLE + 'PAR_POLYDEG')
+        model_kwargs.setdefault('spatial_method_par',
+                                polydeg[0] if polydeg else 0)
+
+    if not sensitivities:
+        config = get_model(spatial_method_bulk=0,
+                           particle_type=particle_type, **model_kwargs)
+    elif particle_type == 'GENERAL_RATE_PARTICLE':
+        config = get_GRM_sensbenchmark1(spatial_method_bulk=0, **model_kwargs)
+    else:
+        config = get_LRMP_sensbenchmark1(spatial_method_bulk=0, **model_kwargs)
+
+    return apply_discretization(config, discretization)
