@@ -97,7 +97,11 @@ def baseline(method, n_elem, unit_id, abstol):
     if method == 0:
         bulk = dict(FV_SOLVER, SPATIAL_METHOD='FV', NCOL=n_elem)
     else:
-        bulk = {'SPATIAL_METHOD': 'DG', 'POLYDEG': method, 'NELEM': n_elem,
+        bulk = {'SPATIAL_METHOD': 'DG',
+                # Neither geometry can use the collocation operator, which
+                # bakes a constant coefficient into its operators.
+                'USE_COLLOCATION_DG': 0,
+                'POLYDEG': method, 'NELEM': n_elem,
                 'USE_ANALYTIC_JACOBIAN': 1}
 
     return {

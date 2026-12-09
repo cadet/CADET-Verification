@@ -99,28 +99,43 @@ def method_tag(method):
     return 'FV' if method == 0 else 'DG_P' + str(method)
 
 
-def baseline(method, n_elem=ELEMENTS):
-    """A complete discretization of one spatial method."""
+SCHUR_SOLVER = {
+    'GS_TYPE': 1,
+    'MAX_KRYLOV': 0,
+    'MAX_RESTARTS': 10,
+    'SCHUR_SAFETY': 1.0e-8,
+}
+
+
+def baseline(method, n_elem=ELEMENTS, particles=False):
+    """A complete discretization of one spatial method.
+
+    The Schur complement settings apply to a model that resolves particles,
+    and are what the finite volume operator uses in any case.
+    """
 
     if method == 0:
-        bulk = {
-            'SPATIAL_METHOD': 'FV',
-            'NCOL': n_elem,
-            'RECONSTRUCTION': 'WENO',
-            'weno': {'BOUNDARY_MODEL': 0, 'WENO_EPS': 1e-10, 'WENO_ORDER': 3},
-            'GS_TYPE': 1,
-            'MAX_KRYLOV': 0,
-            'MAX_RESTARTS': 10,
-            'SCHUR_SAFETY': 1.0e-8,
-            'USE_ANALYTIC_JACOBIAN': 1,
-        }
+        bulk = dict(
+            SCHUR_SOLVER,
+            SPATIAL_METHOD='FV',
+            NCOL=n_elem,
+            RECONSTRUCTION='WENO',
+            weno={'BOUNDARY_MODEL': 0, 'WENO_EPS': 1e-10, 'WENO_ORDER': 3},
+            USE_ANALYTIC_JACOBIAN=1,
+        )
     else:
         bulk = {
             'SPATIAL_METHOD': 'DG',
+            # None of these geometries can use the collocation operator, which
+            # bakes a constant coefficient into its operators.
+            'USE_COLLOCATION_DG': 0,
             'POLYDEG': method,
             'NELEM': n_elem,
             'USE_ANALYTIC_JACOBIAN': 1,
         }
+
+        if particles:
+            bulk.update(SCHUR_SOLVER)
 
     return {
         'model': {'unit_001': {'discretization': bulk}},
@@ -160,7 +175,8 @@ def _register(setting_name, model, methods, levels, cadet_reference,
         model=model,
         model_kwargs=dict(model_kwargs, write_solution_bulk=True,
                           user_solution_times_unit_state=solution_times),
-        baseline=baseline(method, n_elem),
+        baseline=baseline(method, n_elem,
+                          particles='particle_type' in model_kwargs),
         refine=refine(method),
         n_levels=levels[method],
         reference=reference(setting_name, cadet_reference),

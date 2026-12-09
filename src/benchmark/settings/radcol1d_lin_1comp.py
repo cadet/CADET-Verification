@@ -32,14 +32,33 @@ LRM = setting_radCol1D_LRM_lin_1comp_benchmark1
 LRMP_AND_GRM = setting_radCol1D_lin_1comp_benchmark1
 
 
-def bulk_fv(n_col):
+WENO = {'RECONSTRUCTION': 'WENO',
+        'weno': {'BOUNDARY_MODEL': 0, 'WENO_EPS': 1e-10, 'WENO_ORDER': 3}}
 
-    return {'SPATIAL_METHOD': 'FV', 'NCOL': n_col}
+# A model that resolves particles solves a Schur complement; one without them
+# gives its iterative solver the settings of the second dictionary instead.
+SCHUR_SOLVER = {'GS_TYPE': 1, 'MAX_KRYLOV': 0, 'MAX_RESTARTS': 10,
+                'SCHUR_SAFETY': 1.0e-8}
+
+PLAIN_SOLVER = {'GS_TYPE': 0, 'MAX_KRYLOV': 10, 'MAX_RESTARTS': 100,
+                'SCHUR_SAFETY': 0.1}
 
 
-def bulk_dg(n_elem):
+def bulk_fv(n_col, solver):
 
-    return {'SPATIAL_METHOD': 'DG', 'POLYDEG': POLYDEG, 'NELEM': n_elem}
+    return dict(solver, **WENO, SPATIAL_METHOD='FV', NCOL=n_col,
+                USE_ANALYTIC_JACOBIAN=1)
+
+
+def bulk_dg(n_elem, solver=None):
+
+    bulk = {'SPATIAL_METHOD': 'DG', 'POLYDEG': POLYDEG, 'NELEM': n_elem,
+            'USE_ANALYTIC_JACOBIAN': 1}
+
+    if solver is not None:
+        bulk.update(solver)
+
+    return bulk
 
 
 def particle_fv(n_cells=1):
@@ -119,8 +138,11 @@ def _register(setting, particle_type, reference, n_levels, method,
         model=LRM if particle_type is None else LRMP_AND_GRM,
         model_kwargs=model_kwargs,
         baseline=baseline(
-            bulk_fv(COARSEST[setting][method]) if is_fv
-            else bulk_dg(COARSEST[setting][method]),
+            bulk_fv(COARSEST[setting][method],
+                    SCHUR_SOLVER if particle_type is not None
+                    else PLAIN_SOLVER) if is_fv
+            else bulk_dg(COARSEST[setting][method],
+                         SCHUR_SOLVER if particle_type is not None else None),
             particle),
         refine=refine(
             'NCOL' if is_fv else 'NELEM',
