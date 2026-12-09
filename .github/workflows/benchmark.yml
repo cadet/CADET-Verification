@@ -9,7 +9,9 @@ name: Benchmark CADET-Core performance
 # them, with every compared series, inside one job per benchmark case. Compute time does
 # not compare across runners, so a figure must never be split over jobs; that is why
 # several commits are measured together rather than dispatched one after another, and
-# why the jobs split by case instead.
+# why the jobs split by case instead. For the same reason the simulations of a job run
+# one after another by default, where the verification runs them in parallel: a
+# simulation that shares a machine with another does not have a comparable compute time.
 #
 # The benchmark does not push its results. Each job uploads its convergence jsons,
 # figures and metadata as an artifact; merge them and push locally.
@@ -46,6 +48,11 @@ on:
         required: false
         type: number
         default: 3
+      parallel_simulations:
+        description: "Run the simulations in parallel, faster but with incomparable compute times"
+        required: false
+        type: boolean
+        default: false
       keep_h5_files:
         description: "Upload the simulation files alongside the results"
         required: false
@@ -375,6 +382,7 @@ jobs:
             --benchmark-variants="${{ inputs.benchmark_variants }}" \
             --cadet-paths="${{ steps.builds.outputs.paths }}" \
             --n-reruns=${{ inputs.n_reruns }} \
+            --benchmark-n-jobs=${{ inputs.parallel_simulations && -1 || 1 }} \
             --small-test=${{ inputs.small_test }} \
             --delete-h5-files=${{ !inputs.keep_h5_files }} \
             --rdm-debug-mode=true \

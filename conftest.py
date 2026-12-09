@@ -28,6 +28,9 @@ def pytest_addoption(parser):
     parser.addoption("--benchmark-variants", type=str, default="")
     parser.addoption("--cadet-paths", type=str, default="")
     parser.addoption("--n-reruns", type=int, default=3)
+    # Serial by default, unlike --n-jobs: simulations that share a machine do
+    # not have comparable compute times.
+    parser.addoption("--benchmark-n-jobs", type=int, default=1)
 
     parser.addoption("--commit-message", type=str, default="CADET model test run")
     parser.addoption("--rdm-debug-mode", type=str2bool, default=True)

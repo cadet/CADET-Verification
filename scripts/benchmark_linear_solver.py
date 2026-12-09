@@ -235,8 +235,13 @@ def apply_variant(config, variant, options):
 
 # %% Run
 
-def run_build(method, name, output_path, cadet_path, n_reruns, small_test, variants):
-    """Measures every series of one setting with one build."""
+def run_build(method, name, output_path, cadet_path, n_reruns, small_test,
+              variants, n_jobs=1):
+    """Measures every series of one setting with one build.
+
+    The simulations run serially unless asked otherwise, because simulations
+    that share a machine do not have comparable compute times.
+    """
 
     Path(output_path).mkdir(parents=True, exist_ok=True)
 
@@ -266,7 +271,7 @@ def run_build(method, name, output_path, cadet_path, n_reruns, small_test, varia
             par_methods=config['par_methods'],
             par_discs=config['par_discs'],
             idas_abstol=config['idas_abstol'],
-            n_jobs=1,
+            n_jobs=n_jobs,
             rerun_sims=rerun_sims,
             disc_refinement_functions=config['disc_refinement_functions'],
         )
@@ -293,7 +298,7 @@ def run_build(method, name, output_path, cadet_path, n_reruns, small_test, varia
 
 
 def run_setting(method, name, output_path, builds, versions, n_reruns, small_test,
-                variants, delete_h5_files=True):
+                variants, delete_h5_files=True, n_jobs=1):
     """Measures every series of one setting with every build.
 
     Each build writes into its own directory, so that builds do not overwrite each
@@ -319,6 +324,7 @@ def run_setting(method, name, output_path, builds, versions, n_reruns, small_tes
             n_reruns=n_reruns,
             small_test=small_test,
             variants=variants,
+            n_jobs=n_jobs,
         )
 
         for variant, path in build_jsons.items():
@@ -328,7 +334,8 @@ def run_setting(method, name, output_path, builds, versions, n_reruns, small_tes
         if delete_h5_files:
             convergence.delete_h5_files(str(Path(output_path) / label))
 
-    write_metadata(name, versions, configs, json_paths, output_path, n_reruns)
+    write_metadata(name, versions, configs, json_paths, output_path, n_reruns,
+                   n_jobs)
 
     return json_paths
 
@@ -373,13 +380,14 @@ def describe_builds(builds):
     return versions
 
 
-def write_metadata(name, versions, configs, json_paths, output_path, n_reruns):
+def write_metadata(name, versions, configs, json_paths, output_path, n_reruns,
+                   n_jobs):
     """Records what a figure of this setting may not be read without."""
 
     metadata = {
         'setting': name,
         'n_reruns': n_reruns,
-        'n_jobs': 1,
+        'n_jobs': n_jobs,
         'builds': versions,
         'series': {
             label + ', ' + variant: {
@@ -491,6 +499,11 @@ def n_reruns(request):
 
 
 @pytest.fixture
+def benchmark_n_jobs(request):
+    return request.config.getoption("--benchmark-n-jobs")
+
+
+@pytest.fixture
 def small_test(request):
     return request.config.getoption("--small-test")
 
@@ -524,8 +537,8 @@ def branch_name(request):
 
 def test_linear_solver_benchmark(
     benchmark_method, benchmark_settings, benchmark_variants, cadet_paths,
-    n_reruns, small_test, delete_h5_files, commit_message, rdm_debug_mode,
-    branch_name, rdm_push
+    n_reruns, benchmark_n_jobs, small_test, delete_h5_files, commit_message,
+    rdm_debug_mode, branch_name, rdm_push
 ):
 
     sys.path.append(str(Path(".")))
@@ -573,6 +586,7 @@ def test_linear_solver_benchmark(
                 small_test=small_test,
                 variants=variants,
                 delete_h5_files=delete_h5_files,
+                n_jobs=benchmark_n_jobs,
             )
 
             plot_setting(name, json_paths, output_path)
