@@ -9,6 +9,7 @@ from src.benchmark.settings import col1d_binding
 from src.benchmark.settings import col1d_lin_1comp
 from src.benchmark.settings import col1d_transport_geometries
 from src.benchmark.settings import grm2d_lin_1comp
+from src.benchmark.settings import radcol1d_lin_1comp
 
 __all__ = ['col1d_binding', 'col1d_lin_1comp', 'col1d_transport_geometries',
-           'grm2d_lin_1comp']
+           'grm2d_lin_1comp', 'radcol1d_lin_1comp']
