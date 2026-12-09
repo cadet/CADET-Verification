@@ -437,19 +437,47 @@ def _method(discretization, path, degree_key):
     return values_at(discretization, path + degree_key)[0]
 
 
-def build(discretization, **model_kwargs):
+SENSITIVITY_BENCHMARKS = {
+    'LRM_sensbenchmark1': (get_LRM_sensbenchmark1, False),
+    'LRMP_sensbenchmark1': (get_LRMP_sensbenchmark1, False),
+    'GRM_sensbenchmark1': (get_GRM_sensbenchmark1, True),
+    'GRM_sensbenchmark2': (get_GRM_sensbenchmark2, True),
+}
+
+
+def sensitivity_benchmark(name, spatial_method_bulk, spatial_method_particle):
+    """One of the sensitivity studies this setting defines."""
+
+    generator, has_particle_grid = SENSITIVITY_BENCHMARKS[name]
+
+    if not has_particle_grid:
+        return generator(spatial_method_bulk=spatial_method_bulk)
+
+    return generator(spatial_method_bulk=spatial_method_bulk,
+                     spatial_method_particle=spatial_method_particle)
+
+
+def build(discretization, sensitivity=None, **model_kwargs):
     """Create the configuration of one resolved discretization.
 
     The spatial methods are read off the discretization rather than passed
     beside it, so that a benchmark states each of them once. Everything else
     the discretization holds is written into the configuration afterwards.
+
+    A sensitivity benchmark names the study it runs, and the particle
+    treatment comes with it.
     """
 
-    model_kwargs = dict(model_kwargs)
-    model_kwargs.setdefault(
-        'spatial_method_bulk', _method(discretization, BULK, 'POLYDEG'))
-
+    bulk = _method(discretization, BULK, 'POLYDEG')
     particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
+
+    if sensitivity is not None:
+        return apply_discretization(
+            sensitivity_benchmark(sensitivity, bulk, particle),
+            discretization)
+
+    model_kwargs = dict(model_kwargs)
+    model_kwargs.setdefault('spatial_method_bulk', bulk)
 
     if particle is not None:
         model_kwargs.setdefault('spatial_method_particle', particle)
