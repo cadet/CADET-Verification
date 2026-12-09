@@ -1,6 +1,8 @@
 from addict import Dict
 import numpy as np
 
+from src.benchmark.model import apply_discretization
+
 
 def get_model(
         spatial_method_bulk,
@@ -189,3 +191,20 @@ def get_sensbenchmark1(spatial_method_bulk):
 
 
 
+
+
+COLUMN = 'model/unit_001/discretization/'
+
+
+def build(discretization, sensitivities=False, **model_kwargs):
+    """Create the configuration of one resolved discretization.
+
+    The generator writes a finite volume bulk operator and refuses any other,
+    so a discontinuous Galerkin study states its operator in the
+    discretization and replaces the one written here.
+    """
+
+    generator = get_sensbenchmark1 if sensitivities else get_model
+
+    return apply_discretization(
+        generator(spatial_method_bulk=0, **model_kwargs), discretization)
