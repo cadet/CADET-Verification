@@ -9,6 +9,9 @@ numerical benchmarks in https://doi.org/10.1016/j.compchemeng.2023.108340
 import numpy as np
 from addict import Dict
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
 
 def get_binding_configuration(is_kinetic:bool=True):
     return {
@@ -369,3 +372,31 @@ def get_GRM_sensbenchmark2(spatial_method_bulk, spatial_method_particle):
     model = add_sensitivity_GRM_SMA_4comp_benchmark1(model, 'PAR_RADIUS')
     
     return model
+
+COLUMN = 'model/unit_000/discretization/'
+PARTICLE = 'model/unit_000/particle_type_*/discretization/'
+
+
+def _method(discretization, path, degree_key):
+    """The signed method a discretization group states, or None."""
+
+    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
+    if not spatial_method:
+        return None
+    if str(spatial_method[0]).upper() == 'FV':
+        return 0
+    return values_at(discretization, path + degree_key)[0]
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization."""
+
+    model_kwargs = dict(model_kwargs)
+    model_kwargs.setdefault(
+        'spatial_method_bulk', _method(discretization, COLUMN, 'POLYDEG'))
+
+    particle = _method(discretization, PARTICLE, 'PAR_POLYDEG')
+    if particle is not None:
+        model_kwargs.setdefault('spatial_method_particle', particle)
+
+    return apply_discretization(get_model(**model_kwargs), discretization)

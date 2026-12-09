@@ -10,6 +10,9 @@ case-study originally published in https://doi.org/10.1016/j.chroma.2008.07.069
 from addict import Dict
 import numpy as np
 
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
+
 
 def get_column_geometry_configuration(
     geometry,
@@ -191,3 +194,21 @@ def get_model(
     model.input['return'].unit_002.write_solution_outlet = 0
     
     return model
+
+COLUMN = 'model/unit_001/discretization/'
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization."""
+
+    spatial_method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
+
+    if str(spatial_method[0]).upper() == 'FV':
+        spatial_method_bulk = 0
+    else:
+        spatial_method_bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
+
+    model_kwargs = dict(model_kwargs)
+    model_kwargs.setdefault('spatial_method_bulk', spatial_method_bulk)
+
+    return apply_discretization(get_model(**model_kwargs), discretization)

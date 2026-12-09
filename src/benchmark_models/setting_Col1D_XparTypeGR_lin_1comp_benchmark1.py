@@ -10,6 +10,8 @@ meaningful case study.
 
 from addict import Dict
 import numpy as np
+from src.benchmark.discretization import values_at
+from src.benchmark.model import apply_discretization
 from src.benchmark_models.setting_Col1D_lin_1comp_benchmark1 import get_column_geometry_configuration
 
 
@@ -166,3 +168,30 @@ def get_model(
     model.input['return'].unit_002.write_solution_outlet = 0
     
     return model
+
+COLUMN = 'model/unit_001/discretization/'
+PARTICLE = 'model/unit_001/particle_type_*/discretization/'
+
+
+def _method(discretization, path, degree_key):
+    """The signed method a discretization group states, or None."""
+
+    spatial_method = values_at(discretization, path + 'SPATIAL_METHOD')
+    if not spatial_method:
+        return None
+    if str(spatial_method[0]).upper() == 'FV':
+        return 0
+    return values_at(discretization, path + degree_key)[0]
+
+
+def build(discretization, **model_kwargs):
+    """Create the configuration of one resolved discretization."""
+
+    model_kwargs = dict(model_kwargs)
+    model_kwargs.setdefault(
+        'spatial_method_bulk', _method(discretization, COLUMN, 'POLYDEG'))
+    model_kwargs.setdefault(
+        'spatial_method_particle',
+        _method(discretization, PARTICLE, 'PAR_POLYDEG'))
+
+    return apply_discretization(get_model(**model_kwargs), discretization)
