@@ -93,11 +93,11 @@ def get_model(
             column[particle_group].has_surface_diffusion = 0
             
         if spatial_method_particle > 0:
-            column.discretization.SPATIAL_METHOD = "DG"
+            column[particle_group].discretization.SPATIAL_METHOD = "DG"
             column[particle_group].discretization.PAR_POLYDEG = spatial_method_particle
             column[particle_group].discretization.PAR_NELEM = parNElem
         else:
-            column.discretization.SPATIAL_METHOD = "FV"
+            column[particle_group].discretization.SPATIAL_METHOD = "FV"
             column[particle_group].discretization.NCELLS = parNElem
             column[particle_group].discretization.FV_BOUNDARY_ORDER = 2
             
