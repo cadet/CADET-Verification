@@ -16,13 +16,12 @@ import src.bench_func as bench_func
 import src.utility.convergence as convergence
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
+from src.benchmark.settings import col1d_sensitivities
 from src.benchmark.settings import radcol1d_lin_1comp
 
 from src.benchmark_models import settings_2Dchromatography
 from src.benchmark_models import settings_columnSystems
-from src.benchmark_models import setting_Col1D_lin_1comp_benchmark1
 from src.benchmark_models import setting_Col1D_SMA_4comp_LWE_benchmark1
-from src.benchmark_models import setting_COL1D_GRMparType2_dynLin_2comp_benchmark1
 from src.benchmark_models import setting_Col1D_langLRM_2comp_benchmark1
 
 
@@ -669,136 +668,19 @@ def geometry_reference_simulation(setting, column_geometry, data_dir,
 
 
 def sensitivity_benchmark1(spatial_method, small_test):
-    
-    if spatial_method not in ["DG", "FV"]:
-        raise ValueError(
-            f"spatial method must be FV or DG.")
 
-    if spatial_method == "FV":
-        spatial_method_polyDeg = 0
-    elif spatial_method == "DG":
-        spatial_method_polyDeg = 3
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            setting_Col1D_lin_1comp_benchmark1.get_LRM_sensbenchmark1(
-                spatial_method_bulk=spatial_method_polyDeg
-                ),
-            setting_Col1D_lin_1comp_benchmark1.get_LRMP_sensbenchmark1(
-                spatial_method_bulk=spatial_method_polyDeg
-                ),
-            setting_Col1D_lin_1comp_benchmark1.get_GRM_sensbenchmark1(
-               spatial_method_bulk=spatial_method_polyDeg,
-               spatial_method_particle=spatial_method_polyDeg
-               ),
-            setting_Col1D_lin_1comp_benchmark1.get_GRM_sensbenchmark2(
-               spatial_method_bulk=spatial_method_polyDeg,
-               spatial_method_particle=spatial_method_polyDeg
-               ),
-            setting_Col1D_SMA_4comp_LWE_benchmark1.get_LRM_sensbenchmark1(
-                spatial_method_bulk=spatial_method_polyDeg
-                ),
-            setting_Col1D_SMA_4comp_LWE_benchmark1.get_LRMP_sensbenchmark1(
-                spatial_method_bulk=spatial_method_polyDeg
-                ),
-            setting_Col1D_SMA_4comp_LWE_benchmark1.get_GRM_sensbenchmark1(
-               spatial_method_bulk=spatial_method_polyDeg,
-               spatial_method_particle=spatial_method_polyDeg
-               )
-        ],
-        'cadet_config_names': [
-            'LRM_dynLin_1comp_sensbenchmark1',
-            'LRMP_dynLin_1comp_sensbenchmark1',
-            'GRM_dynLin_1comp_sensbenchmark1',
-            'GRM_dynLin_1comp_sensbenchmark2',
-            'LRM_reqSMA_4comp_sensbenchmark1',
-            'LRMP_reqSMA_4comp_sensbenchmark1',
-            'GRM_reqSMA_4comp_sensbenchmark1'
-        ],
-        'include_sens': [True] * 7,
-        'ref_files': [
-            [None], [None], [None], [None], [None], [None], [None]
-        ],
-        'unit_IDs': [
-            '001', '001', '001', '001', '000', '000', '000'
-        ],
-        'which': [
-            'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet', 'outlet'
-        ],
-        'idas_abstol': [
-            [1e-10], [1e-10], [1e-10], [1e-10], [1e-10], [1e-10], [1e-8]
-        ],
-        'ax_methods': [[3]] * 7 if spatial_method == "DG" else [[0]] * 7,
-        'ax_discs': [
-            [bench_func.disc_list(2 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(2 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(4 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(4 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(4 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(4 if spatial_method == "DG" else 8, 4 if not small_test else 3)],
-            [bench_func.disc_list(4 if spatial_method == "DG" else 8, 3 if not small_test else 3)]
-        ],
-        'par_methods':
-            [[None], [None], [3], [3], [None], [None], [3]] if spatial_method == "DG" else [[None], [None], [0], [0], [None], [None], [0]],
-        'par_discs': [
-            [None],
-            [None],
-            [bench_func.disc_list(1 if spatial_method == "DG" else 2, 4 if not small_test else 3)],
-            [bench_func.disc_list(1 if spatial_method == "DG" else 2, 4 if not small_test else 3)],
-            [None],
-            [None],
-            [bench_func.disc_list(1 if spatial_method == "DG" else 2, 3 if not small_test else 3)]
-        ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select(
+            col1d_sensitivities.registered_names(spatial_method)),
+        small_test=small_test)
 
 
 def sensitivity_benchmark2(spatial_method, small_test):
-    
-    if spatial_method not in ["DG", "FV"]:
-        raise ValueError(
-            f"spatial method must be FV or DG.")
 
-    if spatial_method == "FV":
-        spatial_method_polyDeg = 0
-    elif spatial_method == "DG":
-        spatial_method_polyDeg = 3
-
-    benchmark_config = {
-        'cadet_config_jsons': [
-            setting_COL1D_GRMparType2_dynLin_2comp_benchmark1.get_sensbenchmark1(
-                spatial_method_bulk=spatial_method_polyDeg, 
-                spatial_method_particle=spatial_method_polyDeg)
-        ],
-        'cadet_config_names': [
-            'GRMparType2_dynLin_2comp_sensbenchmark1'
-        ],
-        'include_sens': [True] * 1,
-        'ref_files': [
-            [None] * 1
-        ],
-        'unit_IDs': [
-            '001'
-        ],
-        'which': [
-            'outlet'
-        ],
-        'idas_abstol': [
-            [1e-8]
-        ],
-        'ax_methods': [[3]] * 1 if spatial_method == "DG" else [[0]] * 1,
-        'ax_discs': [
-            [bench_func.disc_list(2 if spatial_method == "DG" else 4, 4 if not small_test else 3)]
-        ],
-        'par_methods':
-            [[3]] if spatial_method == "DG" else [[0]],
-        'par_discs': [
-            [bench_func.disc_list(1 if spatial_method == "DG" else 2, 4 if not small_test else 3)]
-        ]
-    }
-
-    return benchmark_config
+    return legacy.benchmark_config(
+        registry.select(col1d_sensitivities.registered_names(
+            spatial_method, with_particle_types=True)),
+        small_test=small_test)
 
 
 def radial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=None):
