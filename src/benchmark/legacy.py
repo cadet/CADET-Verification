@@ -115,3 +115,18 @@ def extend(config, addition):
         config[key].extend(rows)
 
     return config
+
+
+def merge(*configs):
+    """One configuration dictionary holding the rows of all of @p configs.
+
+    Groups that differ in more than the benchmarks they select, such as one
+    that switches sensitivities on, are built separately and merged here.
+    """
+
+    merged = {key: [] for key in configs[0]}
+
+    for config in configs:
+        extend(merged, config)
+
+    return merged
