@@ -7,11 +7,9 @@ each in a plain and a sensitivity variant. The sensitivity variant adds three
 parameter sensitivities and writes its own convergence file, which is why it
 is a setting of its own rather than a flag.
 
-The generators of these settings write a finite volume bulk operator and
-refuse any other, so the discontinuous Galerkin variants state their operator
-in the discretization. USE_COLLOCATION_DG is deliberately left out of those:
-the study has always let the simulator default it, and the convergence group
-is named from what the configuration says.
+USE_COLLOCATION_DG is deliberately left out of the discontinuous Galerkin
+baselines: a radial flow cylinder has no collocation operator, and the
+simulator rejects the value where it would mean anything.
 """
 
 from src.benchmark.definition import Benchmark

@@ -60,7 +60,13 @@ def get_model(
     
     column.discretization.USE_ANALYTIC_JACOBIAN = 1
     if spatial_method_bulk > 0:
-        raise Exception("Radial flow model is only supported by an FV bulk discretization, no DG available (yet)")
+        # A radial flow cylinder has no collocation operator, so
+        # USE_COLLOCATION_DG is written only where a caller asks for it.
+        column.discretization.SPATIAL_METHOD = 'DG'
+        column.discretization.POLYDEG = spatial_method_bulk
+        column.discretization.NELEM = radNElem
+        if 'use_collocation_dg' in kwargs:
+            column.discretization.USE_COLLOCATION_DG = kwargs['use_collocation_dg']
     else:
         column.discretization.SPATIAL_METHOD = 'FV'
         column.discretization.NCOL = radNElem
@@ -296,12 +302,14 @@ COLUMN = 'model/unit_001/discretization/'
 PARTICLE = 'model/unit_001/particle_type_*/discretization/'
 
 def build(discretization, particle_type, sensitivities=False, **model_kwargs):
-    """Create the configuration of one resolved discretization.
+    """Create the configuration of one resolved discretization."""
 
-    The generator writes a finite volume bulk operator and refuses any other,
-    so a discontinuous Galerkin study states its operator in the
-    discretization and replaces the one written here.
-    """
+    method = values_at(discretization, COLUMN + 'SPATIAL_METHOD')
+
+    if str(method[0]).upper() == 'FV':
+        bulk = 0
+    else:
+        bulk = values_at(discretization, COLUMN + 'POLYDEG')[0]
 
     if particle_type == 'GENERAL_RATE_PARTICLE':
         polydeg = values_at(discretization, PARTICLE + 'PAR_POLYDEG')
@@ -309,11 +317,13 @@ def build(discretization, particle_type, sensitivities=False, **model_kwargs):
                                 polydeg[0] if polydeg else 0)
 
     if not sensitivities:
-        config = get_model(spatial_method_bulk=0,
+        config = get_model(spatial_method_bulk=bulk,
                            particle_type=particle_type, **model_kwargs)
     elif particle_type == 'GENERAL_RATE_PARTICLE':
-        config = get_GRM_sensbenchmark1(spatial_method_bulk=0, **model_kwargs)
+        config = get_GRM_sensbenchmark1(spatial_method_bulk=bulk,
+                                        **model_kwargs)
     else:
-        config = get_LRMP_sensbenchmark1(spatial_method_bulk=0, **model_kwargs)
+        config = get_LRMP_sensbenchmark1(spatial_method_bulk=bulk,
+                                         **model_kwargs)
 
     return apply_discretization(config, discretization)
