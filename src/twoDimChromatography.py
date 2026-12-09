@@ -16,7 +16,6 @@ import shutil
 from pathlib import Path
 
 import src.utility.convergence as convergence
-import src.bench_configs as bench_configs
 import src.bench_func as bench_func
 from src.benchmark import legacy, registry
 from src.benchmark.settings import grm2d_lin_1comp
@@ -62,53 +61,33 @@ def GRM2D_linBnd_tests(
 
     n_settings = len(benchmarks)
 
-    cadet_configs = []
-    config_names = []
-    include_sens = []
-    ref_files = []
-    unit_IDs = []
-    which = []
-    idas_abstol = []
-    ax_methods = []
-    ax_discs = []
-    rad_methods = []
-    rad_discs = []
-    par_methods = []
-    par_discs = []
-    refinement_IDs = []
-
     # %% create benchmark configurations
 
-    bench_configs.add_benchmark(
-        cadet_configs, include_sens, ref_files, unit_IDs, which,
-        ax_methods, ax_discs, rad_methods=rad_methods, rad_discs=rad_discs,
-        par_methods=par_methods, par_discs=par_discs,
-        idas_abstol=idas_abstol,
-        refinement_IDs=refinement_IDs,
-        addition=legacy.benchmark_config(
-            benchmarks, small_test=small_test, ref_filepath=_data_path_))
+    config = legacy.benchmark_config(
+        benchmarks, small_test=small_test, ref_filepath=_data_path_)
 
-    config_names.extend(benchmark.setting for benchmark in benchmarks)
+    config_names = config['cadet_config_names']
 
     # %% Run convergence analysis
 
     bench_func.run_convergence_analysis(
         output_path=output_path,
         cadet_path=cadet_path,
-        cadet_configs=cadet_configs,
-        cadet_config_names=config_names,
-        include_sens=include_sens,
-        ref_files=ref_files,
-        unit_IDs=unit_IDs,
-        which=which,
-        ax_methods=ax_methods, ax_discs=ax_discs,
-        rad_methods=rad_methods, rad_discs=rad_discs,
-        par_methods=par_methods, par_discs=par_discs,
-        idas_abstol=idas_abstol,
+        cadet_configs=config['cadet_config_jsons'],
+        cadet_config_names=config['cadet_config_names'],
+        include_sens=config['include_sens'],
+        ref_files=config['ref_files'],
+        unit_IDs=config['unit_IDs'],
+        which=config['which'],
+        ax_methods=config['ax_methods'], ax_discs=config['ax_discs'],
+        rad_methods=config['rad_methods'], rad_discs=config['rad_discs'],
+        par_methods=config['par_methods'], par_discs=config['par_discs'],
+        idas_abstol=config['idas_abstol'],
         n_jobs=n_jobs,
         rad_inlet_profile=None,
         rerun_sims=rerun_sims,
-        refinement_IDs=refinement_IDs,
+        refinement_IDs=config['refinement_ID'],
+        disc_refinement_functions=config['disc_refinement_functions'],
         analytical_reference=use_analytical_reference
     )
 
@@ -161,20 +140,23 @@ def GRM2D_linBnd_tests(
             bench_func.run_convergence_analysis(
                 output_path=output_path,
                 cadet_path=cadet_path,
-                cadet_configs=cadet_configs,
+                cadet_configs=config['cadet_config_jsons'],
                 cadet_config_names=config_names,
-                include_sens=include_sens,
+                include_sens=config['include_sens'],
                 ref_files=ref_files,
                 unit_IDs=unit_IDs,
-                which=which,
-                ax_methods=ax_methods, ax_discs=ax_discs,
-                rad_methods=rad_methods, rad_discs=rad_discs,
-                par_methods=par_methods, par_discs=par_discs,
-                idas_abstol=idas_abstol,
+                which=config['which'],
+                ax_methods=config['ax_methods'], ax_discs=config['ax_discs'],
+                rad_methods=config['rad_methods'],
+                rad_discs=config['rad_discs'],
+                par_methods=config['par_methods'],
+                par_discs=config['par_discs'],
+                idas_abstol=config['idas_abstol'],
                 n_jobs=n_jobs,
                 rad_inlet_profile=None,
                 rerun_sims=False,
-                refinement_IDs=refinement_IDs,
+                refinement_IDs=config['refinement_ID'],
+                disc_refinement_functions=config['disc_refinement_functions'],
                 analytical_reference=use_analytical_reference
             )
 
