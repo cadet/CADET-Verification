@@ -180,3 +180,41 @@ def test_the_file_prefix_is_checked():
 
     with pytest.raises(ValueError, match='file prefix'):
         make(file_prefix='_leading_separator')
+
+
+def test_a_study_can_state_more_levels_than_a_run_affords():
+
+    benchmark = make(n_levels=6, n_levels_full=8)
+
+    assert benchmark.levels() == 6
+    assert benchmark.levels(full_refinement=True) == 8
+    assert benchmark.levels(small_test=True) == 3
+    assert benchmark.levels(small_test=True, full_refinement=True) == 3
+
+
+def test_a_full_run_defaults_to_the_run():
+
+    benchmark = make(n_levels=6)
+
+    assert benchmark.n_levels_full is None
+    assert benchmark.levels(full_refinement=True) == 6
+
+
+def test_a_study_cannot_be_shorter_than_the_run_taken_from_it():
+
+    with pytest.raises(ValueError, match='levels of a study of'):
+        make(n_levels=6, n_levels_full=4)
+
+
+def test_a_benchmark_can_spend_a_level_on_a_missing_reference():
+
+    benchmark = make(n_levels=6, extra_level_without_reference=True)
+
+    assert benchmark.levels() == 6
+    assert benchmark.levels(has_reference=False) == 7
+    assert benchmark.levels(small_test=True, has_reference=False) == 4
+
+
+def test_a_missing_reference_costs_nothing_unless_a_benchmark_says_so():
+
+    assert make(n_levels=6).levels(has_reference=False) == 6

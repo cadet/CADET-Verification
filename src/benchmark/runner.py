@@ -32,11 +32,15 @@ from src.benchmark.naming import (
 DATA_PATH = str(Path(__file__).resolve().parent.parent.parent / 'data')
 
 
-def resolved_levels(benchmark, small_test=False, variant=None):
+def resolved_levels(benchmark, small_test=False, variant=None,
+                    full_refinement=False, has_reference=True):
     """The discretization of every level of one compared series, coarsest first."""
 
-    return [resolve(benchmark.baseline, benchmark.refine, level, variant)
-            for level in range(benchmark.levels(small_test))]
+    return [
+        resolve(benchmark.baseline, benchmark.refine, level, variant)
+        for level in range(
+            benchmark.levels(small_test, full_refinement, has_reference))
+    ]
 
 
 def simulation(benchmark, discretization, output_path, variant_name='',
