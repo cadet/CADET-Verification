@@ -58,7 +58,7 @@ def simulation(benchmark, discretization, output_path, variant_name='',
     # resolved from: a model that derives discretization values, such as the
     # operator variant a geometry needs, settles them only here.
     name = simulation_name(
-        benchmark.setting, config['input'], variant=variant_name,
+        benchmark.files, config['input'], variant=variant_name,
         unit_id=benchmark.unit_id, disambiguate=disambiguate)
 
     if name is None:
