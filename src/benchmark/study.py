@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+"""A performance study: the benchmarks it measures and the series it compares.
+
+A verification run asks what a method converges to. A performance study asks
+what it costs: the same benchmarks, run once per compared series, with the
+error read over compute time rather than over resolution. The series are the
+only thing a study adds, and a series is a variant of the discretization, so a
+study is a selection of registered benchmarks and a handful of variants.
+
+Stated here rather than in the script that runs it, a study is something a
+workflow can name, and listing one needs no CADET installation, which is what
+lets a workflow enumerate its jobs before it has built anything.
+"""
+
+from dataclasses import dataclass, field
+import re
+from typing import Any, Callable, Mapping, Sequence
+
+
+_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
+
+
+@dataclass(frozen=True)
+class Study:
+    """One performance study, selectable by name from a workflow.
+
+    Parameters
+    ----------
+    name : str
+        Identifies the study in a workflow input and names its output
+        directory, so it is restricted to the characters a file name and a
+        GitHub artifact name both accept.
+    select : callable
+        Takes ``small_test`` and returns the registered benchmark names the
+        study measures, in the order they are to be reported.
+    variants : Mapping
+        The compared series, by name, each a
+        :data:`~src.benchmark.definition.Variant`. A study that compares
+        nothing leaves this empty and measures every benchmark once.
+    description : str
+        What the study measures, reported where it is listed.
+    """
+
+    name: str
+    select: Callable[..., Sequence[str]]
+    variants: Mapping[str, Any] = field(default_factory=dict)
+    description: str = ''
+
+    def __post_init__(self):
+
+        if not _NAME.match(self.name or ''):
+            raise ValueError(
+                "A study name must be alphanumeric, with dots, dashes and "
+                "underscores, and must not start with a separator, got "
+                + repr(self.name)
+            )
+
+        if not callable(self.select):
+            raise ValueError(
+                "Study " + self.name + " needs a callable benchmark selection"
+            )
+
+        for variant_name, variant in self.variants.items():
+            if not _NAME.match(variant_name or ''):
+                raise ValueError(
+                    "Study " + self.name + " has a series named "
+                    + repr(variant_name) + ", which a file name cannot carry"
+                )
+            if not callable(variant):
+                raise ValueError(
+                    "Series " + variant_name + " of study " + self.name
+                    + " is not a function of the discretization"
+                )
+
+    def benchmark_names(self, small_test=False):
+        """The benchmarks this study measures, in reporting order.
+
+        Takes ``small_test`` because a reduced run is a different selection
+        for a setting that states one, not only fewer levels of the same one.
+        """
+
+        return list(self.select(small_test))
+
+    def variant_names(self):
+        """Every compared series of this study."""
+
+        return list(self.variants)
+
+    def series(self, selection=None):
+        """The compared series to run, optionally restricted to a selection.
+
+        A study that compares nothing yields one nameless series, so that a
+        run measuring one configuration and a run comparing several take the
+        same path.
+        """
+
+        if not self.variants:
+            return {'': None}
+
+        selected = ([name.strip() for name in selection.split(',')
+                     if name.strip()]
+                    if isinstance(selection, str) else list(selection or []))
+
+        if not selected:
+            return dict(self.variants)
+
+        unknown = [name for name in selected if name not in self.variants]
+
+        if unknown:
+            raise KeyError(
+                "Unknown series " + ", ".join(unknown) + " of study "
+                + self.name + "; available: " + ", ".join(self.variants)
+            )
+
+        return {name: self.variants[name] for name in selected}
+
+
+_STUDIES = {}
+
+
+def register(study):
+    """Announces a study. Returns it, so a definition can register inline."""
+
+    if not isinstance(study, Study):
+        raise TypeError("Only a Study can be registered, got " + repr(study))
+
+    if study.name in _STUDIES:
+        raise ValueError(
+            "A study named " + study.name + " is already registered; a name "
+            "identifies a study in a workflow input and names its output "
+            "directory, so it has to be unique"
+        )
+
+    _STUDIES[study.name] = study
+
+    return study
+
+
+def get(name):
+    """The study of that name."""
+
+    if name not in _STUDIES:
+        raise KeyError(
+            "No study named " + str(name) + "; available: " + ", ".join(names())
+        )
+
+    return _STUDIES[name]
+
+
+def names():
+    """Every registered study, in registration order."""
+
+    return list(_STUDIES)
