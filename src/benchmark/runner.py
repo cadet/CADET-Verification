@@ -122,6 +122,19 @@ def method_name(benchmark, discretization):
     return name
 
 
+def convergence_name(benchmark, variant_name=''):
+    """The convergence data of one setting, of one compared series of it.
+
+    The numerical methods of a setting share one json, each as its own group,
+    which is what lets them be plotted against one another. A compared series
+    is not a method and does not reach that group name, so it gets a json of
+    its own, overlaid again when plotting.
+    """
+
+    return ('convergence_' + benchmark.setting
+            + ('_' + variant_name if variant_name else ''))
+
+
 def reference_solution(benchmark, data_path=None, use_reference=True):
     """The reference a benchmark is compared against, loaded.
 
@@ -162,7 +175,8 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     variant : Variant or None
         The compared series, applied after the refinement.
     variant_name : str
-        Name of that series, which separates its files and its json group.
+        Name of that series, which separates its simulation files and its
+        convergence json.
     small_test : bool
         Run the reduced number of levels.
     disambiguate : bool
@@ -254,10 +268,11 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     )
 
     group = method_name(benchmark, models[0].root['input'])
-    result_path = output_path / ('convergence_' + benchmark.setting + '.json')
+    result_name = convergence_name(benchmark, variant_name)
+    result_path = output_path / (result_name + '.json')
 
     bench_func.write_meta_json(str(result_path), {
-        'name': 'convergence_' + benchmark.setting,
+        'name': result_name,
         'cadet_commit_last_run': commit_hash,
     })
 
