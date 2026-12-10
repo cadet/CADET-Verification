@@ -186,7 +186,7 @@ def _register_sma(method):
             model_kwargs={'particle_type': particle_type},
             baseline_=baseline('000', 1e-10, dict(bulk)),
             refine_=refine('000', 'NCOL' if is_fv else 'NELEM'),
-            n_levels=6,
+            n_levels=8 if is_fv else 7,
             n_comp=4,
         )
 
@@ -200,7 +200,7 @@ def _register_sma(method):
         baseline_=baseline('000', 1e-8, dict(bulk), [dict(particle)]),
         refine_=refine('000', 'NCOL' if is_fv else 'NELEM',
                        'NCELLS' if is_fv else 'PAR_NELEM'),
-        n_levels=6 if is_fv else 5,
+        n_levels=8 if is_fv else 7,
         n_comp=4,
     )
 
@@ -262,8 +262,8 @@ for _method in (0, 3):
 for _method, _n_particle_types in ((0, 2), (0, 4), (2, 2), (2, 4)):
     _register_particle_types(_method, _n_particle_types)
 
-_register_langmuir(0, 1e-8, 32, 9)
-_register_langmuir(3, 1e-10, 8, 7)
+_register_langmuir(0, 1e-8, 32, 10)
+_register_langmuir(3, 1e-10, 8, 8)
 
 
 FV_BENCHMARKS = [
