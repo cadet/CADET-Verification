@@ -38,8 +38,9 @@ Once the workflow completes, the generated verification data will be published t
 
 > ⚠️ **Note:** There is currently no automated validation of the verification results. Final evaluation must be performed semi-manually as described below.
 
-There are some utility functions under `src/utility/compareConvergenceData.py` to facilitate the comparison, which automatically compare convergence and performance data.
-Additionally, a comparison log `.txt` file should be generated using this functionality.
+The idea is to compare the test data with the previous run.
+`src/utility/compareConvergenceData.py` implements a script that compares convergence data and flags errors, mismatches beyond a specified tolerance, and more, and creates a comparison log file.
+The [CD test comparison skill](.claude/skills/cadet-verification-compare-cd-test-results/SKILL.md) can be used to assess this log file with AI support to help judge whether or not there is a regression of the simulator.
 
 ### Performance benchmarks
 
