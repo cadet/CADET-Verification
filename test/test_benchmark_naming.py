@@ -12,7 +12,7 @@ from src.utility import convergence
 def discretization(ax_method, ax_cells,
                    par_method=None, par_cells=None,
                    rad_method=None, rad_cells=None):
-    """Builds a discretization the way bench_func.create_object_from_config does."""
+    """Builds a discretization the way a benchmark baseline states one."""
 
     bulk = {}
 
