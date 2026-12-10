@@ -19,9 +19,26 @@ from cadet import Cadet
 
 import src.benchmark_models.setting_Col1D_langLRM_2comp_benchmark1 as langmuir_2Comp_setting
 import src.benchmark_models.settings_data_driven_bnd as langmuir_1Comp_setting
+from src.benchmark.model import apply_discretization
+from src.benchmark.settings.col1d_binding import bulk_fv
 from src.surrogate_models import ANNSurrogate, BaseSurrogate, GPRSurrogate
 from src.training_gpr import train_gpr_for_cadet
 from src.training_spline import train_spline_for_cadet, build_spline_surrogate
+
+
+def langmuir_2comp_model(refinement, **kwargs):
+    """The two component Langmuir setting, on a finite volume grid.
+
+    The setting states the physical model alone, so whoever runs it states the
+    discretization. The grid is the one the benchmark of the same setting
+    refines, see src/benchmark/settings/col1d_binding.py, so that a hybrid
+    model is compared to the mechanistic one on the resolution the convergence
+    study established.
+    """
+
+    return apply_discretization(
+        langmuir_2Comp_setting.get_model(**kwargs),
+        {'model': {'unit_001': {'discretization': bulk_fv(refinement)}}})
 
 
 def multi_component_langmuir_equilibrium(
@@ -44,7 +61,7 @@ def multi_component_langmuir_equilibrium(
 
 def get_langmuir_parameters(model_setting:Callable) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     
-    model = model_setting(spatial_method_bulk=0)
+    model = model_setting()
     binding_model = model.input.model.unit_001.particle_type_000.adsorption_model
 
     if binding_model != "MULTI_COMPONENT_LANGMUIR":
@@ -85,7 +102,7 @@ def run_hybrid_sim_analysis(
     # Step 1: mechanistic simulation
     simMechanistic = Cadet()
     simMechanistic.install_path = cadet_path
-    simMechanistic.root = get_model(spatial_method_bulk=0, write_solution_bulk=1, write_solution_solid=1)
+    simMechanistic.root = get_model(write_solution_bulk=1, write_solution_solid=1)
     nComp = simMechanistic.root.input.model.unit_001.ncomp
 
     if nComp == 1:
@@ -152,7 +169,7 @@ def run_hybrid_sim_analysis(
     elif nComp == 2:
         simHybrid.filename = str(output_dir + f"/Col1D_LRM_lang{binding_model}_2comp_benchmark1.h5")
     
-    simHybrid.root = get_model(spatial_method_bulk=0, write_solution_bulk=1, write_solution_solid=1)
+    simHybrid.root = get_model(write_solution_bulk=1, write_solution_solid=1)
     if binding_model == "SPLINE":
         simHybrid.root.input.model.unit_001.particle_type_000.adsorption_model = "SPLINE_INTERPOLATION"
     elif binding_model == "GPR":
@@ -644,7 +661,7 @@ def binding_train_GPR_langmuir2Comp(cadet_path: str, output_dir: str):
         "GPR",
         cadet_path, output_dir,
         kernel="MLP",
-        get_model=partial(langmuir_2Comp_setting.get_model, refinement=nCells),
+        get_model=partial(langmuir_2comp_model, refinement=nCells),
         training_results=training_results,
         cp=cp_train, cs=cs_train,
         )
@@ -791,7 +808,7 @@ def binding_train_ANN_langmuir2Comp(cadet_path: str, output_dir: str):
     simMechanistic1, simHybrid1 = run_hybrid_sim_analysis(
         "ANN",
         cadet_path, plot_training_curves,
-        get_model=partial(langmuir_2Comp_setting.get_model, refinement=nCells, idas_reftol=1e-4),
+        get_model=partial(langmuir_2comp_model, refinement=nCells, idas_reftol=1e-4),
         training_results=training_results,
         normalization_factor=normalization_factor,
         n_layers=n_layers,
@@ -846,7 +863,7 @@ def binding_train_Spline_langmuir2Comp(cadet_path: str, output_dir: str):
     simMechanistic1, simHybrid1 = run_hybrid_sim_analysis(
         "SPLINE",
         cadet_path, plot_training_curves,
-        get_model=partial(langmuir_2Comp_setting.get_model, refinement=refinement, idas_reftol=1e-4),
+        get_model=partial(langmuir_2comp_model, refinement=refinement, idas_reftol=1e-4),
         training_results=training_results,
     )
 
