@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import os
+
 import pytest
 
 from src.benchmark import registry, settings  # noqa: F401
@@ -28,9 +30,58 @@ SWEEPS = [
 ]
 
 
+# The stored references are named after the resolution they were computed at,
+# so a changed name is a sweep that silently stops finding its reference and
+# falls back to self-convergence.
+REFERENCE_NAMES = [
+    ('langmuir', 'RADIAL_FLOW_CYLINDER_SHELL',
+     'radial_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
+    ('langmuir', 'AXIAL_FLOW_FRUSTUM',
+     'frustum_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
+    ('langmuir', 'AXIAL_FLOW_CYLINDER',
+     'axial_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
+    ('sma_lrmp', 'RADIAL_FLOW_CYLINDER_SHELL',
+     'radial_LRMP_reqSMA_4comp_benchmark1_DG_P5Z256.h5'),
+    ('sma_lrmp', 'AXIAL_FLOW_FRUSTUM',
+     'frustum_LRMP_reqSMA_4comp_benchmark1_DG_P5Z256.h5'),
+    ('sma_grm', 'RADIAL_FLOW_CYLINDER_SHELL',
+     'radial_GRM_reqSMA_4comp_benchmark1_cDG_P5Z64_DGexInt_parP5parZ16.h5'),
+    ('sma_grm', 'AXIAL_FLOW_FRUSTUM',
+     'frustum_GRM_reqSMA_4comp_benchmark1_cDG_P5Z64_DGexInt_parP5parZ16.h5'),
+]
+
+
 def benchmarks_of(setting):
     return [registry.get(name) for name in gp.registered_names()
             if registry.get(name).setting == setting]
+
+
+@pytest.mark.parametrize('setting, geometry, expected', REFERENCE_NAMES)
+def test_a_reference_keeps_the_file_name_it_is_stored_under(
+        setting, geometry, expected):
+
+    path = gp.geometry_reference_path(setting, geometry, 'data')
+
+    assert os.path.basename(path) == expected
+    assert os.path.dirname(path).endswith(gp.GEOMETRY_REFERENCE_SUBDIR)
+
+
+@pytest.mark.parametrize('setting, geometry', [
+    ('langmuir', 'AXIAL_FLOW_FRUSTUM'),
+    ('sma_lrmp', 'RADIAL_FLOW_CYLINDER_SHELL'),
+])
+def test_a_reference_is_left_out_without_a_data_directory(setting, geometry):
+
+    assert gp.geometry_reference_simulation(setting, geometry, None) is None
+
+
+def test_an_unknown_setting_or_geometry_is_refused():
+
+    with pytest.raises(ValueError):
+        gp.geometry_reference('sma_lrm', 'AXIAL_FLOW_FRUSTUM')
+
+    with pytest.raises(ValueError):
+        gp.geometry_reference('sma_lrmp', 'AXIAL_FLOW_CONE')
 
 
 def test_both_settings_run_in_both_geometries():

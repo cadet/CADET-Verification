@@ -13,12 +13,12 @@ import json
 import copy
 
 import src.bench_func as bench_func
-import src.utility.convergence as convergence
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
 from src.benchmark.settings import col1d_lin_1comp
 from src.benchmark.settings import col1d_sensitivities
 from src.benchmark.settings import column_systems
+from src.benchmark.settings import geometry_performance
 from src.benchmark.settings import radcol1d_lin_1comp
 
 from src.benchmark_models import settings_2Dchromatography
@@ -220,14 +220,7 @@ def axial_flow_benchmark_dg(small_test=False, sensitivities=False, ref_filepath=
 # %% Performance benchmarks of Breuer et al. (2023)
 
 
-# Column geometries of the performance benchmarks of the column geometry
-# publication, mapped to the prefix of their file names, so that the geometries
-# do not write over one another.
-GEOMETRY_NAMES = {
-    'AXIAL_FLOW_CYLINDER': 'axial',
-    'RADIAL_FLOW_CYLINDER_SHELL': 'radial',
-    'AXIAL_FLOW_FRUSTUM': 'frustum',
-    }
+GEOMETRY_NAMES = geometry_performance.GEOMETRY_NAMES
 
 
 # Refinement levels that a sweep of the verification suite runs fewer than the
@@ -434,221 +427,15 @@ def SMA_performance_benchmark(
 
 # %% Reference solutions of the column geometry performance benchmarks
 
-
-# Discretization and time integration tolerance of the reference solution of each
-# setting of the column geometry performance benchmarks, see
-# scripts/verify_geometries.py. One reference per setting and geometry
-# is shared by all spatial methods of that sweep, which is what makes the methods
-# comparable to one another.
-#
-# Every resolution is beyond the finest level of the sweep it serves, at degree
-# five, where the DG scheme has long left the oscillatory regime of the Langmuir
-# setting. The Langmuir sweep already refines DG to 1024 elements, so its
-# reference is one level beyond that; the two SMA sweeps are much coarser and
-# their references sit several levels beyond their finest level.
-#
-# The tolerance is the one of Breuer et al. (2023),
-# doi:10.1016/j.compchemeng.2023.108340, chosen there so that the spatial error
-# dominates. create_object_from_config derives RELTOL and ALGTOL from ABSTOL as
-# ABSTOL * 100, so 1e-12 gives the relative tolerance 1e-10 of the publication.
-# At a looser tolerance every spatial method of a setting stops at the same
-# error, which for the Langmuir setting on the radial geometry is an L1 error of
-# about 2e-2, well above the range the benchmark is about.
-GEOMETRY_REFERENCES = {
-    'langmuir': {
-        'polydeg': 5,
-        'n_elements': 2048,
-        'n_par_elements': None,
-        'idas_abstol': 1e-10,
-        'use_collocation_dg': 0,
-        },
-    'sma_lrmp': {
-        'polydeg': 5,
-        'n_elements': 256,
-        'n_par_elements': None,
-        'idas_abstol': 1e-12,
-        'use_collocation_dg': 0,
-        },
-    'sma_grm': {
-        'polydeg': 5,
-        'n_elements': 64,
-        'n_par_elements': 16,
-        'idas_abstol': 1e-10,
-        'use_collocation_dg': 0,
-        },
-    }
+GEOMETRY_REFERENCES = geometry_performance.GEOMETRY_REFERENCES
 
 
-def geometry_reference(setting, column_geometry):
-    """The reference solution of one column geometry performance benchmark.
+GEOMETRY_REFERENCE_SUBDIR = geometry_performance.GEOMETRY_REFERENCE_SUBDIR
 
-    Returns everything needed to simulate the reference of the given setting on
-    the given geometry: the model, the name the sweep expects the file under and
-    the discretization and tolerance it is to be run with, which are the entry
-    of GEOMETRY_REFERENCES.
+geometry_reference = geometry_performance.geometry_reference
+geometry_reference_path = geometry_performance.geometry_reference_path
+geometry_reference_simulation = geometry_performance.geometry_reference_simulation
 
-    Parameters
-    ----------
-    setting : string
-        One of the keys of GEOMETRY_REFERENCES.
-    column_geometry : string
-        One of the keys of GEOMETRY_NAMES.
-
-    Returns
-    -------
-    dict
-    """
-    if setting not in GEOMETRY_REFERENCES:
-        raise ValueError(
-            'setting must be one of ' + str(sorted(GEOMETRY_REFERENCES))
-            + ', got ' + str(setting) + '.'
-            )
-
-    if column_geometry not in GEOMETRY_NAMES:
-        raise ValueError(
-            'column_geometry must be one of ' + str(sorted(GEOMETRY_NAMES))
-            + ', got ' + str(column_geometry) + '.'
-            )
-
-    reference = GEOMETRY_REFERENCES[setting]
-
-    prefix = GEOMETRY_NAMES[column_geometry]
-
-    if setting == 'langmuir':
-
-        cadet_config_json = setting_Col1D_langLRM_2comp_benchmark1.get_model(
-            spatial_method_bulk=0, column_geometry=column_geometry
-            )
-        setting_name = prefix + '_LRM_langmuir_2comp_benchmark1'
-        unit_id = '001'
-        par_method = None
-        par_cells = None
-
-    else:
-
-        resolves_particle = setting == 'sma_grm'
-        particle_type = (
-            'GENERAL_RATE_PARTICLE' if resolves_particle
-            else 'HOMOGENEOUS_PARTICLE'
-            )
-
-        cadet_config_json = setting_Col1D_SMA_4comp_LWE_benchmark1.get_model(
-            spatial_method_bulk=0, column_geometry=column_geometry,
-            particle_type=particle_type,
-            **(dict(spatial_method_particle=0) if resolves_particle else {})
-            )
-        setting_name = (
-            prefix + '_' + ('GRM' if resolves_particle else 'LRMP')
-            + '_reqSMA_4comp_benchmark1'
-            )
-        unit_id = '000'
-        par_method = reference['polydeg'] if resolves_particle else None
-        par_cells = reference['n_par_elements'] if resolves_particle else None
-
-        if resolves_particle and par_cells is None:
-            raise ValueError(
-                'the general rate particle of the SMA setting is resolved in '
-                'space and so needs a number of particle elements.'
-                )
-
-    return {
-        'cadet_config_json': cadet_config_json,
-        'setting_name': setting_name,
-        'unit_id': unit_id,
-        'ax_method': reference['polydeg'],
-        'ax_cells': reference['n_elements'],
-        'par_method': par_method,
-        'par_cells': par_cells,
-        'idas_abstol': reference['idas_abstol'],
-        'use_collocation_dg': reference['use_collocation_dg'],
-        }
-
-# Subdirectory of the data directory holding the reference solutions of the
-# performance benchmarks, next to the transport references of the EOC studies,
-# see src/geometry_references.py.
-GEOMETRY_REFERENCE_SUBDIR = os.path.join('CADET-Core_reference', 'chromatography')
-
-
-def geometry_reference_path(setting, column_geometry, data_dir):
-    """Path of the stored reference solution of a performance benchmark.
-
-    The file is named as the sweep names its own simulations, so that it is
-    recognisable as the resolution it was computed at, see
-    scripts/verify_geometries.py, which computes it.
-
-    Parameters
-    ----------
-    setting : string
-        One of the keys of GEOMETRY_REFERENCES.
-    column_geometry : string
-        One of the keys of GEOMETRY_NAMES.
-    data_dir : string
-        Path of the data directory.
-
-    Returns
-    -------
-    string
-    """
-    reference = geometry_reference(setting, column_geometry)
-
-    return bench_func.create_object_from_config(
-        config_data=reference['cadet_config_json'],
-        setting_name=reference['setting_name'],
-        unit_id=reference['unit_id'],
-        ax_method=reference['ax_method'],
-        ax_cells=reference['ax_cells'],
-        par_method=reference['par_method'],
-        par_cells=reference['par_cells'],
-        output_path=os.path.join(data_dir, GEOMETRY_REFERENCE_SUBDIR),
-        only_return_name=True,
-        include_sens=False,
-        )
-
-
-def geometry_reference_simulation(setting, column_geometry, data_dir,
-                                  verbose=True):
-    """The stored reference solution of a performance benchmark, or None.
-
-    Handed to the benchmark configuration as its ref_file, which makes all of
-    its spatial methods comparable to one another. A setting whose reference has
-    not been computed yet is reported as None, upon which
-    bench_func.run_convergence_analysis falls back to self-convergence, i.e.
-    every method computes one level beyond its sweep and takes that as its own
-    reference.
-
-    Parameters
-    ----------
-    setting : string
-        One of the keys of GEOMETRY_REFERENCES.
-    column_geometry : string
-        One of the keys of GEOMETRY_NAMES.
-    data_dir : string
-        Path of the data directory. None disables the references.
-    verbose : bool
-        Report which reference is used.
-
-    Returns
-    -------
-    Cadet object or None
-    """
-    if data_dir is None:
-        return None
-
-    path = geometry_reference_path(setting, column_geometry, data_dir)
-    name = os.path.basename(path)
-
-    if os.path.exists(path):
-        if verbose:
-            print(f"{setting} on {GEOMETRY_NAMES[column_geometry]}: "
-                  f"reference {name} for all methods")
-        return convergence.get_simulation(path)
-
-    if verbose:
-        print(f"WARNING {setting} on {GEOMETRY_NAMES[column_geometry]}: the "
-              f"reference {name} is not in the reference data directory, "
-              "falling back to self-convergence")
-
-    return None
 
 # %% Further sensitivity benchmark configuration used in CADET-Core tests (FV and DG)
 
