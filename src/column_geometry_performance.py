@@ -17,7 +17,8 @@ What these studies measure is not the order of convergence, which the EOC studie
 of src/column_geometries.py report, but what each method costs to reach a given
 approximation error. Every method of a setting is therefore measured against the
 same stored reference solution, which is finer than every level of its sweep, see
-src/bench_configs.py and data/CADET-Core_reference/chromatography: runtimes of
+src/benchmark/settings/geometry_performance.py and
+data/CADET-Core_reference/chromatography: runtimes of
 different methods can only be compared at errors measured against the same
 solution. A setting whose reference is missing falls back to the self-convergence
 of the convergence analysis, in which case its methods are no longer comparable
