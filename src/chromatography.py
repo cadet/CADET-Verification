@@ -10,8 +10,11 @@ import os
 from pathlib import Path
 
 from src.benchmark import registry, runner
-from src.benchmark.settings import col1d_binding, radcol1d_lin_1comp
-from src.bench_configs import LIN_1COMP_DG_BENCHMARKS, LIN_1COMP_FV_BENCHMARKS
+from src.benchmark.settings import (
+    col1d_binding,
+    col1d_lin_1comp,
+    radcol1d_lin_1comp,
+)
 
 
 # %% Reference data paths
@@ -34,9 +37,9 @@ def chromatography_tests(n_jobs, small_test, sensitivities,
               + radcol1d_lin_1comp.registered_names(
                   'DG', sensitivities=sensitivities))
 
-    axial = (LIN_1COMP_FV_BENCHMARKS
+    axial = (col1d_lin_1comp.registered_names('FV')
              + col1d_binding.registered_names('FV', small_test=small_test)
-             + LIN_1COMP_DG_BENCHMARKS
+             + col1d_lin_1comp.registered_names('DG')
              + col1d_binding.registered_names('DG', small_test=small_test))
 
     runner.run_benchmarks(

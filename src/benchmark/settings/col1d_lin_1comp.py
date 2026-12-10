@@ -159,3 +159,14 @@ GRM_SURFACE_DIFFUSION_FV = _register(
                       surface_diffusion=5E-11),
     baseline=baseline_fv(n_col=8, par_n_cells=1),
     refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=8)
+
+
+REGISTERED = [LRM, LRM_FV, LRMP, LRMP_FV, GRM, GRM_FV,
+              GRM_SURFACE_DIFFUSION, GRM_SURFACE_DIFFUSION_FV]
+
+
+def registered_names(method):
+    """The four benchmarks of one method, in the established order."""
+
+    return [benchmark.name for benchmark in REGISTERED
+            if benchmark.name.endswith('_' + method)]

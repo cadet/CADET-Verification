@@ -13,6 +13,7 @@ from src.benchmark import registry, settings  # noqa: F401
 from src.benchmark.discretization import values_at
 from src.benchmark.naming import simulation_name
 from src.benchmark.runner import method_name, resolved_levels
+from src.benchmark.settings import col1d_lin_1comp
 
 
 AXIAL = {'DG': 'model/unit_001/discretization/NELEM',
@@ -37,6 +38,17 @@ EXPECTED = {
 def method_of(name):
 
     return name[-2:]
+
+
+@pytest.mark.parametrize('method', ['DG', 'FV'])
+def test_a_method_lists_its_four_benchmarks_in_the_established_order(method):
+
+    assert col1d_lin_1comp.registered_names(method) == [
+        'LRM_dynLin_1comp_benchmark1_' + method,
+        'LRMP_dynLin_1comp_benchmark1_' + method,
+        'GRM_dynLin_1comp_benchmark1_' + method,
+        'GRMsd_dynLin_1comp_benchmark1_' + method,
+    ]
 
 
 @pytest.mark.parametrize('name', sorted(EXPECTED))
