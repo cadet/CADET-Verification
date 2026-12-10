@@ -16,6 +16,7 @@ import src.bench_func as bench_func
 import src.utility.convergence as convergence
 from src.benchmark import legacy, registry, settings  # noqa: F401
 from src.benchmark.settings import col1d_binding
+from src.benchmark.settings import col1d_lin_1comp
 from src.benchmark.settings import col1d_sensitivities
 from src.benchmark.settings import column_systems
 from src.benchmark.settings import radcol1d_lin_1comp
@@ -196,37 +197,21 @@ def run_benchmark(
     return results
 
 
-LIN_1COMP_FV_BENCHMARKS = [
-    'LRM_dynLin_1comp_benchmark1_FV',
-    'LRMP_dynLin_1comp_benchmark1_FV',
-    'GRM_dynLin_1comp_benchmark1_FV',
-    'GRMsd_dynLin_1comp_benchmark1_FV',
-]
-
-
 def axial_flow_benchmark_fv(small_test=False, sensitivities=False, ref_filepath=None):
 
     return legacy.benchmark_config(
         registry.select(
-            LIN_1COMP_FV_BENCHMARKS
+            col1d_lin_1comp.registered_names('FV')
             + col1d_binding.registered_names('FV', small_test=small_test)),
         small_test=small_test, ref_filepath=ref_filepath,
         include_sens=sensitivities)
-
-
-LIN_1COMP_DG_BENCHMARKS = [
-    'LRM_dynLin_1comp_benchmark1_DG',
-    'LRMP_dynLin_1comp_benchmark1_DG',
-    'GRM_dynLin_1comp_benchmark1_DG',
-    'GRMsd_dynLin_1comp_benchmark1_DG',
-]
 
 
 def axial_flow_benchmark_dg(small_test=False, sensitivities=False, ref_filepath=None):
 
     return legacy.benchmark_config(
         registry.select(
-            LIN_1COMP_DG_BENCHMARKS
+            col1d_lin_1comp.registered_names('DG')
             + col1d_binding.registered_names('DG', small_test=small_test)),
         small_test=small_test, ref_filepath=ref_filepath,
         include_sens=sensitivities)
