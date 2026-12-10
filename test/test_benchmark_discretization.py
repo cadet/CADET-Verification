@@ -95,6 +95,48 @@ def test_a_path_that_matches_nothing_is_an_error():
     set_in(baseline(), 'model/unit_001/discretization/NELEMS', 16, required=False)
 
 
+def test_creating_writes_a_key_the_baseline_leaves_out():
+
+    updated = set_in(baseline(), 'model/unit_001/discretization/FV_ARROW_HEAD',
+                     0, create=True)
+
+    assert values_at(updated, 'model/unit_001/discretization/FV_ARROW_HEAD') == [0]
+    assert values_at(updated, 'model/unit_002/discretization/FV_ARROW_HEAD') == []
+
+
+def test_creating_through_a_wildcard_reaches_every_group_of_the_path():
+
+    updated = set_in(baseline(), 'model/unit_*/discretization/FV_ARROW_HEAD',
+                     1, create=True)
+
+    assert values_at(updated, 'model/unit_*/discretization/FV_ARROW_HEAD') == [1, 1]
+
+    # Only the groups the path names: a particle type is a level deeper
+    assert values_at(
+        updated, 'model/unit_001/particle_type_*/discretization/FV_ARROW_HEAD') == []
+
+
+def test_creating_overwrites_a_key_that_is_there_without_minding_its_case():
+
+    updated = set_in(baseline(), 'model/unit_001/discretization/linear_solver',
+                     'SparseLU', create=True)
+
+    assert values_at(updated, 'model/unit_001/discretization/LINEAR_SOLVER') \
+        == ['SparseLU']
+    assert 'linear_solver' not in updated['model']['unit_001']['discretization']
+
+
+def test_creating_needs_the_group_it_writes_into_and_a_plain_key():
+
+    with pytest.raises(KeyError, match='unit_003'):
+        set_in(baseline(), 'model/unit_003/discretization/LINEAR_SOLVER',
+               'SparseLU', create=True)
+
+    with pytest.raises(ValueError, match='cannot be a pattern'):
+        set_in(baseline(), 'model/unit_001/discretization/LINEAR_*',
+               'SparseLU', create=True)
+
+
 def test_an_empty_path_is_rejected():
 
     with pytest.raises(ValueError, match='may not be empty'):
@@ -184,6 +226,25 @@ def test_a_variant_may_reach_a_particle_subgroup_and_several_units():
                      'model/unit_001/particle_type_*/discretization/SPATIAL_METHOD') \
         == ['FV', 'FV']
     assert values_at(resolved, 'model/unit_002/discretization/POLYDEG') == [2]
+
+
+def test_a_variant_can_write_an_option_the_baseline_leaves_to_the_default():
+
+    variant = override(
+        {'model/unit_*/discretization/FV_ARROW_HEAD_OPTIMIZATION': 0,
+         'model/unit_*/discretization/LINEAR_SOLVER': 'SparseLU'},
+        create=True)
+
+    resolved = resolve(baseline(), variant=variant)
+
+    assert values_at(
+        resolved, 'model/unit_*/discretization/FV_ARROW_HEAD_OPTIMIZATION') == [0, 0]
+    assert values_at(resolved, 'model/unit_*/discretization/LINEAR_SOLVER') \
+        == ['SparseLU', 'SparseLU']
+
+    with pytest.raises(KeyError, match='FV_ARROW_HEAD_OPTIMIZATION'):
+        resolve(baseline(), variant=override(
+            {'model/unit_*/discretization/FV_ARROW_HEAD_OPTIMIZATION': 0}))
 
 
 def test_the_time_integration_tolerance_is_reached_the_same_way():

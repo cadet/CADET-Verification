@@ -18,7 +18,9 @@ by path, with ``*`` matching every key of a group:
 
 A path that matches nothing is an error rather than a silent no-op, since the
 baseline is meant to be complete and a typo would otherwise run a benchmark
-that quietly measures something else.
+that quietly measures something else. The one exception is a series that picks
+a numerical option: it writes its choice whether or not the baseline states it,
+see :func:`set_in`.
 """
 
 import copy
@@ -50,18 +52,24 @@ def _match(group, segment):
     return [key for key in group if str(key).lower() == lowered]
 
 
-def _targets(tree, segments):
-    """Every ``(container, key)`` the path selects."""
+def _containers(tree, segments):
+    """Every group the path selects."""
 
     containers = [tree]
 
-    for segment in segments[:-1]:
+    for segment in segments:
         containers = [group[key]
                       for group in containers
                       for key in _match(group, segment)]
 
+    return containers
+
+
+def _targets(tree, segments):
+    """Every ``(container, key)`` the path selects."""
+
     return [(group, key)
-            for group in containers
+            for group in _containers(tree, segments[:-1])
             for key in _match(group, segments[-1])]
 
 
@@ -89,10 +97,41 @@ def update_in(discretization, path, function, required=True):
     return updated
 
 
-def set_in(discretization, path, value, required=True):
-    """A copy of @p discretization with @p value set at every match."""
+def set_in(discretization, path, value, required=True, create=False):
+    """A copy of @p discretization with @p value set at every match.
 
-    return update_in(discretization, path, lambda _: value, required=required)
+    ``create`` writes the last segment into every group the rest of the path
+    selects, whether or not it is already there. A compared series that picks a
+    numerical option has to write it even where the baseline leaves it to the
+    simulator's default, since a series that relied on that default would stop
+    measuring the same thing the day it moved.
+    """
+
+    if not create:
+        return update_in(discretization, path, lambda _: value,
+                         required=required)
+
+    segments = _segments(path)
+
+    if '*' in segments[-1] or '?' in segments[-1]:
+        raise ValueError(
+            "A created key cannot be a pattern, got " + str(path)
+        )
+
+    updated = copy.deepcopy(discretization)
+    containers = _containers(updated, segments[:-1])
+
+    if required and not containers:
+        raise KeyError(
+            "The discretization has no group at " + str(path)
+            + "; a series writes its options into a group that is there"
+        )
+
+    for group in containers:
+        for key in _match(group, segments[-1]) or [segments[-1]]:
+            group[key] = value
+
+    return updated
 
 
 def resolve(baseline, refine=None, level=0, variant=None):
@@ -160,17 +199,20 @@ def combine(*steps):
 
 # %% Variants
 
-def override(paths, required=True):
+def override(paths, required=True, create=False):
     """A compared series stated as values, for the cases where that is enough.
 
     Anything larger is an ordinary function of the discretization; this is the
-    short form of the same thing.
+    short form of the same thing. ``create`` writes a value the baseline does
+    not state, which is what a series comparing numerical options needs, see
+    :func:`set_in`.
     """
 
     def variant(discretization):
         resolved = discretization
         for path, value in paths.items():
-            resolved = set_in(resolved, path, value, required=required)
+            resolved = set_in(resolved, path, value, required=required,
+                              create=create)
         return resolved
 
     return variant
