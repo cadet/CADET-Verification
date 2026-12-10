@@ -7,6 +7,7 @@ from cadet import Cadet
 from src.benchmark import Benchmark
 from src.benchmark.discretization import combine, dyadic, override, values_at
 from src.benchmark.runner import (
+    convergence_name,
     method_name,
     reference_solution,
     refinement_axes,
@@ -113,6 +114,19 @@ def test_a_variant_reaches_every_level():
     for level in levels:
         assert values_at(
             level, 'model/unit_001/discretization/LINEAR_SOLVER') == ['SparseLU']
+
+
+def test_the_methods_of_a_setting_share_a_json_and_the_series_do_not():
+
+    benchmark = make(name='GRM_dynLin_1comp_benchmark1_DG',
+                     setting_name='GRM_dynLin_1comp_benchmark1')
+
+    assert convergence_name(benchmark) \
+        == 'convergence_GRM_dynLin_1comp_benchmark1'
+    assert convergence_name(benchmark, 'eigenLU') \
+        == 'convergence_GRM_dynLin_1comp_benchmark1_eigenLU'
+    assert convergence_name(benchmark, 'eigenLU') \
+        != convergence_name(benchmark, 'blockElim')
 
 
 def test_the_axes_are_read_back_out_of_what_was_resolved():
