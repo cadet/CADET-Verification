@@ -14,8 +14,23 @@ import json
 
 from cadet import Cadet
 
-import src.bench_func as bf
 import src.utility.convergence as convergence
+
+
+def create_simulation(config, setting_name, output_path):
+    """A saved Cadet object of a configuration that is simulated as given.
+
+    These settings prescribe their own discretization and are not refined, so
+    the file is named after the setting alone.
+    """
+
+    model = Cadet()
+    model.root.input = config['input']
+    model.filename = str(output_path) + '/' + setting_name + '.h5'
+    model.save()
+
+    return model
+
 
 def MCT_tests(n_jobs, small_test,
               output_path, cadet_path):
@@ -29,11 +44,9 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'MCT2ch_twoWayExc_noReac_benchmark1',
-        output_path=str(output_path)
-        )
-    
+    model = create_simulation(
+        config, 'MCT2ch_twoWayExc_noReac_benchmark1', output_path)
+
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:
@@ -82,10 +95,8 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'LRM_noBnd_1comp_MCTbenchmark',
-        output_path=str(output_path)
-        )
+    model = create_simulation(
+        config, 'LRM_noBnd_1comp_MCTbenchmark', output_path)
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:
@@ -98,10 +109,8 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'MCT1ch_noEx_noReac_benchmark1',
-        output_path=str(output_path)
-        )
+    model = create_simulation(
+        config, 'MCT1ch_noEx_noReac_benchmark1', output_path)
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:
@@ -127,10 +136,8 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'MCT1ch_noEx_reac_benchmark1',
-        output_path=str(output_path)
-        )
+    model = create_simulation(
+        config, 'MCT1ch_noEx_reac_benchmark1', output_path)
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:
@@ -154,10 +161,8 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'MCT2ch_oneWayEx_reac_benchmark1',
-        output_path=str(output_path)
-        )
+    model = create_simulation(
+        config, 'MCT2ch_oneWayEx_reac_benchmark1', output_path)
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:
@@ -183,10 +188,8 @@ def MCT_tests(n_jobs, small_test,
     with open(json_path, "r", encoding="utf-8") as f:
         config = json.load(f) 
     
-    model = bf.create_object_from_config(
-        config, 'MCT3ch_twoWayExc_reac_benchmark1',
-        output_path=str(output_path)
-        )
+    model = create_simulation(
+        config, 'MCT3ch_twoWayExc_reac_benchmark1', output_path)
     data = model.run_simulation()
     model.load_from_file()
     if not data.return_code == 0:

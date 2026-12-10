@@ -28,8 +28,8 @@ its reference at all.
 
 import os
 
-import src.bench_func as bench_func
 import src.utility.convergence as convergence
+from src.benchmark import naming
 from src.benchmark.definition import Benchmark
 from src.benchmark.discretization import dyadic
 from src.benchmark.registry import register
@@ -142,8 +142,8 @@ def baseline(method, n_elem, unit_id, abstol):
 #
 # The tolerance is the one of Breuer et al. (2023),
 # doi:10.1016/j.compchemeng.2023.108340, chosen there so that the spatial error
-# dominates. create_object_from_config derives RELTOL and ALGTOL from ABSTOL as
-# ABSTOL * 100, so 1e-12 gives the relative tolerance 1e-10 of the publication.
+# dominates. The baselines derive RELTOL and ALGTOL from ABSTOL as ABSTOL * 100,
+# so 1e-12 gives the relative tolerance 1e-10 of the publication.
 # At a looser tolerance every spatial method of a setting stops at the same
 # error, which for the Langmuir setting on the radial geometry is an L1 error of
 # about 2e-2, well above the range the benchmark is about.
@@ -282,18 +282,14 @@ def geometry_reference_path(setting, column_geometry, data_dir):
     """
     reference = geometry_reference(setting, column_geometry)
 
-    return bench_func.create_object_from_config(
-        config_data=reference['cadet_config_json'],
-        setting_name=reference['setting_name'],
-        unit_id=reference['unit_id'],
-        ax_method=reference['ax_method'],
-        ax_cells=reference['ax_cells'],
-        par_method=reference['par_method'],
-        par_cells=reference['par_cells'],
-        output_path=os.path.join(data_dir, GEOMETRY_REFERENCE_SUBDIR),
-        only_return_name=True,
-        include_sens=False,
+    name = naming.name_from_axes(
+        reference['setting_name'],
+        axial=(reference['ax_method'], reference['ax_cells']),
+        par=None if reference['par_method'] is None
+        else (reference['par_method'], reference['par_cells']),
         )
+
+    return os.path.join(data_dir, GEOMETRY_REFERENCE_SUBDIR, name)
 
 
 def geometry_reference_simulation(setting, column_geometry, data_dir,

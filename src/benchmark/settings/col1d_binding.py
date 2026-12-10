@@ -36,8 +36,9 @@ FV_SOLVER = {
 def tolerances(abstol):
     """The three solver tolerances the study derives from one.
 
-    bench_func.create_object_from_config used to derive the other two from the
-    stated absolute tolerance, which is why they are not free here either.
+    The relative and the algebraic tolerance have always followed the absolute
+    one at a hundred times its value, which is why they are not free here
+    either.
     """
 
     return {'ABSTOL': abstol, 'RELTOL': abstol * 100, 'ALGTOL': abstol * 100}
