@@ -13,8 +13,10 @@ name: Benchmark CADET-Core performance
 # one after another by default, where the verification runs them in parallel: a
 # simulation that shares a machine with another does not have a comparable compute time.
 #
-# The benchmark does not push its results. Each job uploads its convergence jsons,
-# figures and metadata as an artifact; merge them and push locally.
+# Each job uploads its convergence jsons, figures and metadata as an artifact. The
+# artifacts are only published to the output repository when push_results asks for it,
+# by a final job that commits them together as one result of the whole study. Left off,
+# the results stay artifacts, to be merged and published locally with the same script.
 
 on:
   workflow_dispatch:
@@ -51,6 +53,11 @@ on:
         default: false
       keep_h5_files:
         description: "Upload the simulation files alongside the results"
+        required: false
+        type: boolean
+        default: false
+      push_results:
+        description: "Publish the results to CADET-Verification-Output, needs verification_ref to be a branch"
         required: false
         type: boolean
         default: false
@@ -395,3 +402,79 @@ jobs:
             verification/output/${{ inputs.study }}/**/*.png
             verification/output/${{ inputs.study }}/**/*.h5
           if-no-files-found: warn
+
+  collect:
+    needs: benchmark
+    # A case that fails is a measurement that was not made, not a reason to drop the
+    # ones that were, so what the run did produce is published either way and the
+    # commit message says that the study is incomplete.
+    if: ${{ !cancelled() && inputs.push_results }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash -l {0}
+
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up the credentials of the output repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          pip install keyring keyrings.alt "cadet-rdm>=1.1.2"
+          echo "${GITHUB_TOKEN}" | keyring set https://github.com cadet-bot
+          git config --global credential.helper store
+          echo "https://cadet-bot:${GITHUB_TOKEN}@github.com" > ~/.git-credentials
+          git config --global user.name 'cadet-bot'
+          git config --global user.email 'cadet-bot@users.noreply.github.com'
+
+      - name: Clone CADET-Verification with its output repository
+        # Only rdm clone links the two repositories, which a results commit needs. The
+        # benchmark jobs check out plainly instead, since they do not commit anything.
+        run: rdm clone https://github.com/cadet/CADET-Verification.git verification
+
+      - name: Resolve the CADET-RDM branch
+        id: rdm
+        working-directory: verification
+        # A results commit is made on a branch and pushed there, so a commit, which
+        # leaves a detached HEAD, has no branch for the results to belong to.
+        run: |
+          git checkout ${{ inputs.verification_ref }}
+          if branch=$(git symbolic-ref -q --short HEAD); then
+            echo "branch=${branch}" >> $GITHUB_OUTPUT
+          else
+            echo "verification_ref must name a branch to publish results," \
+                 "got ${{ inputs.verification_ref }}"
+            exit 1
+          fi
+
+      - name: Download the results
+        # A run whose cases all failed before writing anything uploads no artifact at
+        # all, which the download reports as an error. There is then nothing to
+        # publish, which the step below says rather than failing the job over it.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: benchmark-*
+          path: ${{ github.workspace }}/results
+          merge-multiple: true
+
+      - name: Publish the results
+        working-directory: verification
+        run: |
+          results="${{ github.workspace }}/results"
+          if [ -z "$(ls -A "${results}" 2>/dev/null)" ]; then
+            echo "The run produced no results to publish"
+            exit 0
+          fi
+          python scripts/publish_benchmark.py \
+            --artifacts "${results}" \
+            --study ${{ inputs.study }} \
+            --branch-name ${{ steps.rdm.outputs.branch }} \
+            --push \
+            --commit-message "Performance benchmark, ${{ inputs.study }}, GitHub runner${{ needs.benchmark.result != 'success' && ', incomplete' || '' }}"

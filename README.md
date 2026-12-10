@@ -64,7 +64,14 @@ To run one, manually dispatch the `benchmark.yml` GitHub Actions workflow.
 It builds every CADET-Core ref given in `cadet_core_refs` and measures all of them, with every series, in one job per benchmark, so that a single figure never spans two runners.
 The study, the benchmarks and the series are workflow inputs read back from the registry, so comparing a different study or a different pair of CADET-Core commits needs no change to the workflow or to the repository.
 
-The jobs upload their convergence `.json` files, figures and metadata as artifacts rather than pushing them; merge the artifacts and push the result locally.
+The jobs upload their convergence `.json` files, figures and metadata as artifacts.
+Set `push_results` to publish them to [CADET-Verification-Output](https://github.com/cadet/CADET-Verification-Output): a final job then commits the artifacts of all jobs together, as one result of the whole study, which requires `verification_ref` to name a branch.
+Left off, the artifacts can be downloaded and published later, from a working copy that `rdm clone` has linked to the output repository:
+
+```
+python scripts/publish_benchmark.py --study linear_solver_fv --branch-name main --push --artifacts ~/Downloads/benchmark-linear_solver_fv-*
+```
+
 The same study can be run on one machine with `pytest scripts/benchmark.py --study=... --benchmarks=... --series=...`.
 
 ### Local install
