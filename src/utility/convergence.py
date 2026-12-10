@@ -14,7 +14,6 @@ import pandas as pd
 from dataclasses import dataclass
 import re
 import os
-import h5py
 import shutil
 import platform
 from pathlib import Path
@@ -289,14 +288,6 @@ def sim_go_to(dictionary, keys):
 
     return dictionary
 
-def get_cry_bins(simulation, unit='unit_001'):
-    sol = np.squeeze(
-        sim_go_to(get_simulation(simulation).root,
-                  ['input', 'model', unit, 'reaction_bulk', 'CRY_BINS'	]
-                  )
-        )
-    return sol
-
 # TODO? currently only allows split_components_data = false
 
 def get_solution(simulation, unit='unit_001', which='outlet', comp=[-1], **kwargs):
@@ -382,63 +373,6 @@ def get_outlet(simulation, unit='001'):
         Outlet vector.
     """
     return get_solution(simulation, 'unit_' + unit, 'outlet')
-
-
-def get_bulk(simulation, unit='001'):
-    """Get bulk solution from simulation.
-
-    Parameters
-    ----------
-    simulation : string or CADET object
-        specifies the simulation of interest.
-    unit : string
-        specifies the unit of onterest (000-999).
-
-
-    Returns
-    -------
-    np.array
-        Bulk solution vector.
-    """
-    return get_solution(simulation, 'unit_' + unit, 'bulk')
-
-
-def get_solid(simulation, unit='001'):
-    """Get solid (particle) solution from simulation.
-
-    Parameters
-    ----------
-    simulation : string or CADET object
-        specifies the simulation of interest.
-    unit : string
-        specifies the unit of onterest (000-999).
-
-
-    Returns
-    -------
-    np.array
-        Solution vector.
-    """
-    return get_solution(simulation, 'unit_' + unit, 'solid')
-
-
-def get_particle(simulation, unit='001'):
-    """Get liquid particle solution from simulation.
-
-    Parameters
-    ----------
-    simulation : string or CADET object
-        specifies the simulation of interest.
-    unit : string
-        specifies the unit of onterest (000-999).
-
-
-    Returns
-    -------
-    np.array
-        Solution vector.
-    """
-    return get_solution(simulation, 'unit_' + unit, 'particle')
 
 
 def get_solution_times(simulation):
@@ -554,43 +488,6 @@ def get_axial_coordinates(simulation, unit='001'):
     )
 
 
-def get_particle_coordinates(simulation, unit='001'):
-    """Get particle coordinates from simulation
-
-    Parameters
-    ----------
-    simulation : string or CADET object
-        specifies the simulation of interest
-    unit : string
-        specifies the unit of onterest (000-999)
-
-
-    Returns
-    -------
-    np.array
-        Solution vector.
-    """
-    unit_type = sim_go_to(
-        get_simulation(simulation).root, ['input',
-                                          'model',
-                                          'unit_' + unit,
-                                          'unit_type']
-    )
-    if re.search("LUMPED_RATE_MODEL_WITHOUT_PORES", unit_type):
-        raise ValueError(
-            "LRM does not have particle coordinates!"
-        )
-
-    return np.squeeze(
-        sim_go_to(
-            get_simulation(simulation).root, ['output',
-                                              'coordinates',
-                                              'unit_' + unit,
-                                              'particle_coordinates']
-        )
-    )
-
-
 def get_radial_coordinates(simulation, unit='001'):
     """Get radial coordinates from simulation
 
@@ -626,143 +523,6 @@ def get_radial_coordinates(simulation, unit='001'):
                                               'radial_coordinates']
         )
     )
-
-
-def get_smoothness_indicator(simulation, unit='001'):
-    """Get smoothness indicator from simulation
-
-    Parameters
-    ----------
-    simulation : string or CADET object
-        specifies the simulation of interest
-    unit : string
-        specifies the unit of onterest (000-999)
-
-
-    Returns
-    -------
-    np.array
-        Solution vector.
-    """
-    unit_type = sim_go_to(
-        get_simulation(simulation).root, ['input',
-                                          'model',
-                                          'unit_' + unit,
-                                          'unit_type']
-    )
-
-    return np.squeeze(
-        sim_go_to(
-            get_simulation(simulation).root, ['output',
-                                              'solution',
-                                              'unit_' + unit,
-                                              'solution_smoothness_indicator']
-        )
-    )
-
-
-def calculate_all_L1_errors(simulations, reference,
-                            unit='001', which='outlet',
-                            weights=None,
-                            comps=-1):
-    """Calculate L1 errors of multiple simulations.
-
-    Parameters
-    ----------
-    simulations : np.ndarray
-        Simulations either Cadet objects or specified by h5 names.
-    reference : Cadet object or string
-        (exact) reference solution specified by Cadet object or h5 name.
-    unit : string
-        Unit ID 000-999.
-    which : string
-        Specifies the solution array of interest, i.e. outlet, bulk, ...
-    weights : np.array
-        L1 error weights
-    comps : list
-        components that are to be considered. defaults to -1,
-        i.e. all components are considered
-
-    Returns
-    -------
-    np.array
-        L1 errors.
-    """
-
-    abs_errors = np.array(calculate_all_abs_errors(
-        simulations, reference, unit, which))
-
-    if comps == -1:
-        comps = range(0, abs_errors.shape[2])
-
-    if len(abs_errors.shape) == 3:  # shape: nMethods, error domain, nComponents
-        if weights is None:
-            weights = [1.0] * abs_errors.shape[1]
-
-        errors = np.zeros((abs_errors.shape[0]))
-
-        for method_idx in range(0, abs_errors.shape[0]):
-            for comp_idx in comps:
-                errors[method_idx] += np.sum(np.multiply(
-                    abs_errors[method_idx, :, comp_idx], weights))
-    # @todo methods und components unterscheidung
-    else:
-        raise ValueError("not implemented yet for this nMethods, nComp")
-
-    # shape: nMethods, error domain
-    return errors
-
-
-def calculate_all_L2_errors(simulations, reference,
-                            unit='001', which='outlet',
-                            weights=None,
-                            comps=-1):
-    """Calculate L2 errors of multiple simulations.
-
-    Parameters
-    ----------
-    simulations : np.ndarray
-        Simulations either Cadet objects or specified by h5 names.
-    reference : Cadet object or string
-        (exact) reference solution specified by Cadet object or h5 name.
-    unit : string
-        Unit ID 000-999.
-    which : string
-        Specifies the solution array of interest, i.e. outlet, bulk, ...
-    weights : np.array
-        L2 error weights
-    comps : list
-        components that are to be considered. defaults to -1,
-        i.e. all components are considered
-
-    Returns
-    -------
-    np.array
-        L2 errors.
-    """
-
-    abs_errors = np.array(calculate_all_abs_errors(
-        simulations, reference, unit, which))
-
-    if comps == -1:
-        comps = range(0, abs_errors.shape[2])
-
-    if len(abs_errors.shape) == 3:  # shape: nMethods, error domain, nComponents
-        if weights is None:
-            weights = [1.0] * abs_errors.shape[1]
-
-        errors = np.zeros((abs_errors.shape[0]))
-
-        for method_idx in range(0, abs_errors.shape[0]):
-            for comp_idx in comps:
-                errors[method_idx] += np.multiply(np.sqrt(np.sum(
-                    np.square(abs_errors[method_idx, :, comp_idx]))), weights)
-    # @todo methods und components unterscheidung
-    else:
-        raise ValueError("not implemented yet for this nMethods, nComp")
-
-    # shape: nMethods, error domain
-    return errors
 
 
 def calculate_all_min_vals(simulations, unit='001', which='outlet'):
@@ -924,27 +684,6 @@ def calculate_all_abs_errors(simulations, reference, unit='001', which='outlet',
     return np.array(errors, dtype=object)
 
 
-def calculate_sse(solution, reference=-1):
-    """Calculate sum squared error of solution.
-
-    Parameters
-    ----------
-    solution : np.array
-        Solution or errors of simulation.
-    reference : np.array
-        (exact) reference solution.
-
-    Returns
-    -------
-    np.array
-        SSE.
-    """
-    if (reference == -1):
-        np.sum((solution) ** 2, axis=0)
-    else:
-        return np.sum((solution - reference) ** 2, axis=0)
-
-
 def calculate_max_error(solution, reference=-1):
     """Calculate max error of solution.
 
@@ -966,35 +705,6 @@ def calculate_max_error(solution, reference=-1):
     else:
         solution = np.array(reference)
         return np.max(calculate_abs_error(solution, reference))
-
-
-def calculate_all_max_errors(simulations, reference, unit='001', which='outlet', comp=[-1]):
-    """Calculate absolute errors of multiple simulations.
-
-    Parameters
-    ----------
-    simulations : np.ndarray
-        Simulations either Cadet objects or specified by h5 names.
-    reference : Cadet object or string
-        (exact) reference solution specified by Cadet object or h5 name.
-    unit : string
-        Unit ID 000-999.
-    which : string
-        Specifies the solution array of interest, i.e. outlet, bulk, ...
-    comp : list
-        Specifies components of interest, defaults to all.
-
-    Returns
-    -------
-    np.array
-        Absolute errors.
-    """
-    abs_errors = np.array(calculate_all_abs_errors(
-        simulations, reference, unit, which, comp))
-    if len(abs_errors.shape) == 3:  # shape: nMethods, error domain, nComponents
-        abs_errors = np.max(abs_errors, axis=len(abs_errors.shape)-1)
-    # shape: nMethods, error domain
-    return np.max(abs_errors, axis=len(abs_errors.shape)-1)
 
 
 def calculate_Linf_error(solution, reference=-1):
@@ -1036,25 +746,6 @@ def calculate_weighted_error(solution, reference=-1, weights=1.0):
         return np.sum(np.abs(solution) * weights)
     else:
         return np.sum(np.abs(solution - reference) * weights)
-
-
-def calculate_solution_times_sizes(simulation):
-    """Calculate the solution times step sizes
-
-    Parameters
-    ----------
-    simulation : string or Cadet object
-        simulation.
-
-    Returns
-    -------
-    np.array
-        Time step sizes.
-    """
-
-    solution_times = get_solution_times(simulation)
-
-    return solution_times[1:] - solution_times[:-1]
 
 
 def qAndL(polyDeg, x):
@@ -3088,67 +2779,6 @@ def generate_simulation_names(
                 par_methods, par_cells, suffix)
 
 
-def std_name_prefix(transport_model, binding_model, dyn=None, n_comp=None):
-    """Generate uniform name prefices depending on transport and binding model.
-
-    Parameters
-    ----------
-    transport_model : string
-        Applied transport model, i.e. LRMP, GRM, LRM, GRMsd
-    binding_model : string
-        Applied transport model, e.g. Linear, SMA, ...
-    dyn : boolean
-        Binding kinetics.
-    n_comp : int
-        Number of applied components.
-
-    Returns
-    -------
-    string
-        Simulation name prefix.
-
-    """
-    tm = ""
-    bnd = ""
-
-    if re.search("General|GRM", transport_model):
-        tm = "GRM"
-        if re.search("surface diffusion|surf|diff|sd", transport_model, re.IGNORECASE):
-            tm += "sd"
-    elif re.search("LRM|without", transport_model, re.IGNORECASE):
-        tm = "LRM"
-    elif re.search("LRMP|with", transport_model, re.IGNORECASE):
-        tm = "LRMP"
-    else:
-        raise ValueError(
-            "Unrecognized transport model: " + str(transport_model)
-        )
-    if re.search("2D", transport_model, re.IGNORECASE):
-        tm += "2D"
-
-    bnd = "_"
-    if binding_model is not None and binding_model != "NONE":
-        if dyn is not None:
-            bnd += "dyn" if dyn else "req"
-
-        if re.search("linear", binding_model, re.IGNORECASE):
-            bnd += "Lin_"
-        elif re.search("langmuir", binding_model, re.IGNORECASE):
-            bnd += "Langmuir_"
-        elif re.search("sma|steric_mass_action", binding_model, re.IGNORECASE):
-            bnd += "SMA_"
-        else:
-            bnd += binding_model + '_'
-
-    if n_comp is not None:
-        return tm + bnd + str(int(n_comp)) + "comp_"
-    else:
-        return tm + bnd
-
-
-_smoothness_indicator_translator_ = {
-    'ALL_ELEMENTS': 'All', 'MODAL_ENERGY_LEGENDRE': 'ME'}
-
 _limiter_translator_ = {'UNLIMITED_FORWARD_RECONSTRUCTION': 'FWD',
                         'MINMOD': 'MINMOD',
                         'SUPERBEE': 'SUPERBEE',
@@ -3178,76 +2808,6 @@ oscillation_suppression = {
     'subcell_fv_limiter': 'MINMOD',
     'return_smoothness_indicator': True,
 }
-
-
-def oscillation_suppression_prefix(**oscillation_suppression):
-
-    prefix = ''
-
-    if 'method' in oscillation_suppression:
-        if oscillation_suppression['method'] == 'SUBCELL_FV_LIMITING':
-            prefix = 'subFV'
-            if 'subcell_FV_order' in oscillation_suppression and oscillation_suppression['subcell_FV_order'] == 2:
-
-                limiter_translator = {'UNLIMITED_FORWARD_RECONSTRUCTION': 'FWD',
-                                      'MINMOD': 'MINMOD',
-                                      'SUPERBEE': 'SUPERBEE',
-                                      'VANALBADA': 'VANALBADA',
-                                      'RELAXED_VANALBADA': 'RELVANALBADA',
-                                      'VANLEER': 'VANLEER'}
-                # todo check defaults
-                prefix += '2Lim' + \
-                    limiter_translator[str(oscillation_suppression.get(
-                        'subcell_fv_limiter', 'MINMOD'))] + '_'
-                prefix += 'Bndry' + \
-                    str(oscillation_suppression.get(
-                        'subcell_fv_boundary_treatment', 0))+'_'
-            else:
-                prefix += '_'
-        elif oscillation_suppression['method'] == 'SUBCELL_FV':
-            prefix = 'pureSubFV'
-            if 'subcell_FV_order' in oscillation_suppression and oscillation_suppression['subcell_FV_order'] == 2:
-
-                limiter_translator = {'UNLIMITED_FORWARD_RECONSTRUCTION': 'FWD',
-                                      'MINMOD': 'MINMOD',
-                                      'SUPERBEE': 'SUPERBEE',
-                                      'VANALBADA': 'VANALBADA',
-                                      'RELAXED_VANALBADA': 'RELVANALBADA',
-                                      'VANLEER': 'VANLEER'}
-                # todo check defaults
-                prefix += '2Lim' + \
-                    limiter_translator[str(oscillation_suppression.get(
-                        'subcell_fv_limiter', 'MINMOD'))] + '_'
-                prefix += 'Bndry' + \
-                    str(oscillation_suppression.get(
-                        'subcell_fv_boundary_treatment', 0))+'_'
-            else:
-                prefix += '_'
-        elif oscillation_suppression['method'] != 'NONE':  # todo add weno
-            raise Exception("Unknown oscillation suppression mode " +
-                            oscillation_suppression['method'] + ".")
-
-    if 'smoothness_indicator' in oscillation_suppression:
-
-        prefix += 'indicator' + \
-            _smoothness_indicator_translator_[
-                oscillation_suppression['smoothness_indicator']]
-
-        if oscillation_suppression['smoothness_indicator'] != "ALL_ELEMENTS":
-            prefix += 'Nmode' + str(oscillation_suppression.get('num_modes', 2)
-                                    ) if oscillation_suppression.get('num_modes', 2) == 1 else ""
-            prefix += '_maxBlend' + \
-                str(oscillation_suppression.get('subcell_FV_max_blending', 0.0))
-            prefix += 'Shift' + \
-                str(oscillation_suppression.get('nodal_coefficient_shift', 0.0))
-
-            if 'blending_threshold' in oscillation_suppression and oscillation_suppression['blending_threshold'] != 0.0:
-                prefix += 'thrBlend' + \
-                    str(oscillation_suppression['blending_threshold'])
-            if 'time_relaxation' in oscillation_suppression and oscillation_suppression['time_relaxation']:
-                prefix += 'TimeRelax'
-
-    return prefix
 
 
 def calculate_DOFs(discretization, method=np.array([3]), nComp=1,
@@ -3617,125 +3177,6 @@ def convergency_table(method,
     return header, np.array(table).transpose()
 
 
-def calculate_convergence_tables_from_files(
-        prefix, reference,
-        ax_methods, ax_cells,
-        par_methods=None, par_cells=None,
-        unit='001', error_types=['max'], which='outlet', full_DOFs=False):
-    """Calculate convergency tables from simulation files.
-
-    Parameters
-    ----------
-    prefix: string
-        Prefix of (all) the file names
-    reference: np.ndarray or Cadet object or string
-        Reference solution, Cadet object or h5 file name
-    ax_methods : np.array
-        Axial discretization methods, i.e. polynomial degree(s) of method with FV -> 0.
-    ax_cells : np.array
-        Axial discretization steps, i.e. cells.
-    par_methods : np.array
-        Particle discretization methods, i.e. polynomial degree(s) of method with FV -> 0.
-    par_cells : np.array
-        Particle discretization steps, i.e. cells.
-    unit : string
-        Unit name '000'-'999'
-    error_types: np.array
-        Contains error types for which convergence is computed.
-    which : string
-        Specifies which solution is considered, i.e. 'outlet', 'bulk', ...
-    full_DOFs: boolean
-        Default recommended! Specifies whether or not particle DOFs are considered for convergency.
-
-    Returns
-    -------
-    np.array
-        Header of convergency table
-    np.array
-        Convergency tables
-
-    """
-    tables = []
-    ax_methods = np.array(ax_methods)
-
-    if par_methods is None:  # i.e. LRMP or LRM
-        par_methods = np.array(ax_methods.size * [None])
-        par_cells = np.array(ax_methods.size * [None])
-
-    for m in range(0, ax_methods.size):
-
-        # Get simulation names
-        simulation_names = generate_simulation_names(
-            prefix=prefix,
-            ax_methods=[ax_methods[m]],
-            ax_cells=ax_cells[m],
-            par_methods=[par_methods[m]],
-            par_cells=par_cells[m])
-
-        # Calculate errors
-        errors = calculate_all_abs_errors(
-            simulation_names, reference, unit=unit, which=which)
-
-        # Calculate convergence tables
-        header, table = convergency_table(
-            method=[ax_methods[m], par_methods[m]],
-            disc=[ax_cells[m], par_cells[m]],
-            abs_errors=errors,
-            error_types=error_types,
-            full_DOFs=full_DOFs
-        )
-
-        tables.append(table)
-
-    return header, tables
-
-
-def get_compute_times_from_files(
-        prefix,
-        ax_methods, ax_cells,
-        par_methods=None, par_cells=None):
-    """returns compute times from simulation files.
-
-    Parameters
-    ----------
-    prefix: string
-        Prefix of (all) the file names
-    ax_methods : np.array
-        Axial discretization methods, i.e. polynomial degree(s) of method with FV -> 0.
-    ax_cells : np.array
-        Axial discretization steps, i.e. cells.
-    par_methods : np.array
-        Particle discretization methods, i.e. polynomial degree(s) of method with FV -> 0.
-    par_cells : np.array
-        Particle discretization steps, i.e. cells.
-
-    Returns
-    -------
-    np.array
-        Compute times per method
-
-    """
-    times = []
-    ax_methods = np.array(ax_methods)
-
-    if par_methods is None:  # i.e. LRMP or LRM
-        par_methods = np.array(ax_methods.size * [None])
-        par_cells = np.array(ax_methods.size * [None])
-
-    for m in range(0, ax_methods.size):
-        # Get simulation name
-        simulation_names = generate_simulation_names(
-            prefix=prefix,
-            ax_methods=[ax_methods[m]],
-            ax_cells=ax_cells[m],
-            par_methods=[par_methods[m]],
-            par_cells=par_cells[m])
-
-        times.append(get_compute_times(simulation_names))
-
-    return times
-
-
 def recalculate_results(file_path, model,
                         ax_method, ax_cells,
                         exact_name,
@@ -4103,106 +3544,6 @@ def recalculate_results(file_path, model,
             save_path_ + save_name + ".csv", index=False)
 
     return pd.DataFrame(result, columns=header)
-
-
-def compare_h5_files(file1, file2):
-    """Compares two h5 files, i.e. their structure, datatypes and datasets.
-
-    Parameters
-    ----------
-    fil1 : string
-        First file name.
-    fil2 : string
-        Second file name.
-    """
-
-    with h5py.File(file1, 'r') as f1, h5py.File(file2, 'r') as f2:
-        # Compare attributes of root group
-        attrs1 = dict(f1.attrs.items())
-        attrs2 = dict(f2.attrs.items())
-        if attrs1 != attrs2:
-            print("Attributes of root group are not equal")
-            print("File 1:", attrs1)
-            print("File 2:", attrs2)
-            return False
-
-        # Recursively compare file structure and datasets
-        def compare_items(item1, item2):
-            if isinstance(item1, h5py.Group):
-                if not isinstance(item2, h5py.Group):
-                    print(f"File 2 does not contain group '{item1.name}'")
-                    return False
-                # Compare group attributes
-                attrs1 = dict(item1.attrs.items())
-                attrs2 = dict(item2.attrs.items())
-                if attrs1 != attrs2:
-                    print(f"Attributes of group '{item1.name}' are not equal")
-                    print("File 1:", attrs1)
-                    print("File 2:", attrs2)
-                    return False
-                # Compare group keys
-                keys1 = set(item1.keys())
-                keys2 = set(item2.keys())
-                if keys1 != keys2:
-                    print(f"Keys in group '{item1.name}' are not equal")
-                    print("File 1:", keys1)
-                    print("File 2:", keys2)
-                    return False
-                # Recursively compare group items
-                for key in keys1:
-                    if not compare_items(item1[key], item2[key]):
-                        return False
-            elif isinstance(item1, h5py.Dataset):
-                if not isinstance(item2, h5py.Dataset):
-                    print(f"File 2 does not contain dataset '{item1.name}'")
-                    return False
-                # Compare dataset attributes
-                attrs1 = dict(item1.attrs.items())
-                attrs2 = dict(item2.attrs.items())
-                if attrs1 != attrs2:
-                    print(
-                        f"Attributes of dataset '{item1.name}' are not equal")
-                    print("File 1:", attrs1)
-                    print("File 2:", attrs2)
-                    return False
-                # Compare dataset shape and data
-                if item1.dtype != item2.dtype:
-                    # if not (item1.dtype.kind == 'S' and item2.dtype.kind in ('S')):
-                    print(
-                        f"Dataset '{item1.name}' has different data types: {item1.dtype} and {item2.dtype}")
-                    return False
-                if item1.shape != item2.shape:
-                    if not (  # scalar values might have different shapes
-                            (item1.shape == () or all(dim == 1 for dim in item1.shape)) and
-                            (item2.shape == () or all(
-                                dim == 1 for dim in item2.shape))
-                    ):
-                        print(
-                            f"Dataset '{item1.name}' has different shapes: {item1.shape} and {item2.shape}")
-                        return False
-                if (item1.shape == () or all(dim == 1 for dim in item1.shape)):
-                    if item1[()] != item2[()]:
-                        print(
-                            f"Dataset '{item1.name}' has different scalar values: {item1[()]} and {item2[()]}")
-                        return False
-                # else:
-                #     print(item1.shape == ())
-                #     print(item2)
-                #     return False
-                elif not (item1[:] == item2[:]).all():
-                    print(f"Dataset '{item1.name}' has different data values")
-                    return False
-            else:
-                # Unsupported object type
-                print(f"Unsupported object type '{type(item1)}'")
-                return False
-            return True
-
-        # Compare root group items
-        if not compare_items(f1, f2):
-            return False
-
-        return True
 
 
 def mult_sim_rerun(file_path, cadet_path, n_wdh):
