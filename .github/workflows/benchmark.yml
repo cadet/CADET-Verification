@@ -1,9 +1,9 @@
 name: Benchmark CADET-Core performance
 
 # Dispatch only, and a template: everything that moves is an input. Both repositories
-# are checked out at refs given here and the benchmark itself is read from the script
-# in CADET-Verification, so this workflow does not have to be changed, and merged
-# again, to run a different commit, benchmark case or compared series.
+# are checked out at refs given here and the study itself is read from the registry in
+# CADET-Verification, so this workflow does not have to be changed, and merged again,
+# to run a different commit, study, benchmark or compared series.
 #
 # The workflow builds every CADET-Core ref of cadet_core_refs once and measures all of
 # them, with every compared series, inside one job per benchmark case. Compute time does
@@ -27,19 +27,15 @@ on:
         description: "CADET-Verification branch or commit holding the benchmark"
         required: true
         default: "main"
-      benchmark_method:
-        description: "Spatial method whose benchmark cases are run"
+      study:
+        description: "Performance study to run, see src/benchmark/settings"
         required: true
-        type: choice
-        default: "dg"
-        options:
-          - dg
-          - fv
-      benchmark_settings:
-        description: "Benchmark cases to run, comma separated, empty for all"
+        default: "linear_solver_dg"
+      benchmarks:
+        description: "Benchmarks of the study to run, comma separated, empty for all"
         required: false
         default: ""
-      benchmark_variants:
+      series:
         description: "Compared series, comma separated, empty for all"
         required: false
         default: ""
@@ -68,7 +64,7 @@ permissions:
   contents: read
 
 env:
-  BENCHMARK_SCRIPT: scripts/benchmark_linear_solver.py
+  BENCHMARK_SCRIPT: scripts/benchmark.py
 
 jobs:
   prepare:
@@ -76,7 +72,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       builds: ${{ steps.collect.outputs.builds }}
-      settings: ${{ steps.collect.outputs.settings }}
+      benchmarks: ${{ steps.collect.outputs.benchmarks }}
 
     steps:
       - name: Check out CADET-Verification
@@ -95,29 +91,28 @@ jobs:
         # itself runs in an image that already provides them.
         run: pip install ".[cadet]"
 
-      - name: Collect the builds and benchmark cases
+      - name: Collect the builds and benchmarks
         id: collect
         env:
-          METHOD: ${{ inputs.benchmark_method }}
+          STUDY: ${{ inputs.study }}
           REFS: ${{ inputs.cadet_core_refs }}
-          SELECTED: ${{ inputs.benchmark_settings }}
-          VARIANTS: ${{ inputs.benchmark_variants }}
+          SELECTED: ${{ inputs.benchmarks }}
+          SERIES: ${{ inputs.series }}
+          SMALL_TEST: ${{ inputs.small_test }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
-          import importlib.util
           import json
           import os
           import re
           import sys
 
+          # The study is read from the registry, not from the script that runs it,
+          # so enumerating the jobs needs no CADET installation
           sys.path.insert(0, ".")
-          script = os.environ["BENCHMARK_SCRIPT"]
-          spec = importlib.util.spec_from_file_location(
-              os.path.splitext(os.path.basename(script))[0], script)
-          benchmark = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(benchmark)
+          from src.benchmark import settings, study  # noqa: F401
 
-          method = os.environ["METHOD"]
+          selected_study = study.get(os.environ["STUDY"])
+          small_test = os.environ.get("SMALL_TEST", "") == "true"
 
           # A ref is given as label=ref, or as a bare ref whose label is then the ref
           # with the characters an artifact name may not carry replaced
@@ -138,21 +133,21 @@ jobs:
           if len(set(labels)) != len(labels):
               raise SystemExit("Build labels must be unique, got " + ", ".join(labels))
 
-          available = benchmark.setting_names(method)
+          available = selected_study.benchmark_names(small_test)
           selected = [name.strip()
                       for name in os.environ.get("SELECTED", "").split(",")
                       if name.strip()]
 
           unknown = [name for name in selected if name not in available]
           if unknown:
-              raise SystemExit("Unknown benchmark cases: " + ", ".join(unknown)
+              raise SystemExit("Unknown benchmarks: " + ", ".join(unknown)
                                + "\navailable: " + ", ".join(available))
 
           # Fails here rather than after the builds
-          benchmark.select_variants(method, os.environ.get("VARIANTS", ""))
+          selected_study.series(os.environ.get("SERIES", ""))
 
           print("builds=" + json.dumps(builds))
-          print("settings=" + json.dumps(selected or available))
+          print("benchmarks=" + json.dumps(selected or available))
           PY
 
   build:
@@ -299,7 +294,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        setting: ${{ fromJSON(needs.prepare.outputs.settings) }}
+        benchmark: ${{ fromJSON(needs.prepare.outputs.benchmarks) }}
 
     defaults:
       run:
@@ -377,9 +372,9 @@ jobs:
           export LD_LIBRARY_PATH="$PWD/${{ steps.builds.outputs.first }}lib:$LD_LIBRARY_PATH"
           cd verification
           pytest -s "${BENCHMARK_SCRIPT}" \
-            --benchmark-method=${{ inputs.benchmark_method }} \
-            --benchmark-settings=${{ matrix.setting }} \
-            --benchmark-variants="${{ inputs.benchmark_variants }}" \
+            --study=${{ inputs.study }} \
+            --benchmarks=${{ matrix.benchmark }} \
+            --series="${{ inputs.series }}" \
             --cadet-paths="${{ steps.builds.outputs.paths }}" \
             --n-reruns=${{ inputs.n_reruns }} \
             --benchmark-n-jobs=${{ inputs.parallel_simulations && -1 || 1 }} \
@@ -388,15 +383,15 @@ jobs:
             --rdm-debug-mode=true \
             --rdm-push=false \
             --branch-name=${{ steps.rdm.outputs.branch }} \
-            --commit-message="Performance benchmark, ${{ inputs.benchmark_method }}, ${{ matrix.setting }}, GitHub runner"
+            --commit-message="Performance benchmark, ${{ inputs.study }}, ${{ matrix.benchmark }}, GitHub runner"
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: benchmark-${{ inputs.benchmark_method }}-${{ matrix.setting }}
+          name: benchmark-${{ inputs.study }}-${{ matrix.benchmark }}
           path: |
-            verification/output/benchmark_linear_solver/**/*.json
-            verification/output/benchmark_linear_solver/**/*.png
-            verification/output/benchmark_linear_solver/**/*.h5
+            verification/output/${{ inputs.study }}/**/*.json
+            verification/output/${{ inputs.study }}/**/*.png
+            verification/output/${{ inputs.study }}/**/*.h5
           if-no-files-found: warn

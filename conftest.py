@@ -23,9 +23,9 @@ def pytest_addoption(parser):
     parser.addoption("--run-mct-tests", type=str2bool, default=True)
     parser.addoption("--run-2dmodels-tests", type=str2bool, default=True)
 
-    parser.addoption("--benchmark-method", type=str, default="dg")
-    parser.addoption("--benchmark-settings", type=str, default="all")
-    parser.addoption("--benchmark-variants", type=str, default="")
+    parser.addoption("--study", type=str, default="linear_solver_dg")
+    parser.addoption("--benchmarks", type=str, default="all")
+    parser.addoption("--series", type=str, default="")
     parser.addoption("--cadet-paths", type=str, default="")
     parser.addoption("--n-reruns", type=int, default=3)
     # Serial by default, unlike --n-jobs: simulations that share a machine do
