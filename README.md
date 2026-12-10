@@ -16,7 +16,7 @@ The results of the verification studies can be accessed in the [CADET-Verificati
 
 ### CADET-Core CD pipeline
 
-CADET-Verification must be executed as part of the **CADET-Core release process** and **on demand**, particularly when critical changes are introduced to the simulator.
+The CADET-Verification test suite is run as part of the **CADET-Core release process** and **on demand**, particularly when critical changes are introduced to the simulator.
 For verification runs as part of the CADET-Core release pipeline, the creation of a dedicated release branch in CADET-Verification is recommended, since this eases handling the resulting data later.
 
 To trigger a verification run, manually dispatch the `verify.yml` GitHub Actions workflow.
@@ -36,12 +36,25 @@ For **release verification runs**, ensure the following options are explicitly s
 
 Once the workflow completes, the generated verification data will be published to the [CADET-Verification-Output](https://github.com/cadet/CADET-Verification-Output) repository.
 
-> ⚠️ **Note:** There is currently no automated validation of the verification results. Final evaluation must be performed manually by comparing the new output with results from the previous run.
+> ⚠️ **Note:** There is currently no automated validation of the verification results. Final evaluation must be performed semi-manually as described below.
 
 There are some utility functions under `src/utility/compareConvergenceData.py` to facilitate the comparison, which automatically compare convergence and performance data.
 Additionally, a comparison log `.txt` file should be generated using this functionality.
 
-To conduct a performance benchmark between two versions of CADET-Core, please refer to the file `src/performance_benchmark.py`.
+### Performance benchmarks
+
+A performance benchmark measures the error of a benchmark over its compute time, degrees of freedom and time steps, and plots the result.
+Where the verification asks whether a method converges, a benchmark asks what it costs, which is why it is a separate workflow: compute times are only comparable within one job on one runner.
+
+A **study** is a selection of registered benchmarks together with the *compared series* it measures them in, for instance each linear solver of a model.
+Studies live in `src/benchmark/settings` and are registered in `src/benchmark/study.py`; adding one is a new module there, not a new script.
+
+To run one, manually dispatch the `benchmark.yml` GitHub Actions workflow.
+It builds every CADET-Core ref given in `cadet_core_refs` and measures all of them, with every series, in one job per benchmark, so that a single figure never spans two runners.
+The study, the benchmarks and the series are workflow inputs read back from the registry, so comparing a different study or a different pair of CADET-Core commits needs no change to the workflow or to the repository.
+
+The jobs upload their convergence `.json` files, figures and metadata as artifacts rather than pushing them; merge the artifacts and push the result locally.
+The same study can be run on one machine with `pytest scripts/benchmark.py --study=... --benchmarks=... --series=...`.
 
 ### Local install
 
