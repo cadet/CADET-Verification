@@ -33,4 +33,13 @@ pip-wheel-metadata/
 
 # Editor settings and local helper scripts
 .vscode/
-CLAUDE/
+# Ignore AI folders
+_CLAUDE
+_CLAUDE/
+.claude
+.claude/
+.cursor/
+.aider*
+.copilot/
+.continue/
+.codeium/
