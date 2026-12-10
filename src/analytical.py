@@ -108,8 +108,8 @@ Regenerate the reference files consumed by scripts/column_geometries.py:
 This writes one h5 file per analytically available setting to
 data/CADET-Verification_reference/. The references are stored in the layout of
 a CADET simulation output (a high order DG representation of the analytical
-solution) so that they can be passed to bench_func.run_convergence_analysis
-via ref_files and are handled by the existing bulk error machinery:
+solution) so that a benchmark can name one as its reference and the existing
+bulk error machinery handles it:
 convergence.calculate_bulk_convergence_errors integrates the reference
 polynomial over each FV cell with the geometry weight w (which gives the exact
 geometry weighted cell averages that the FV degrees of freedom represent) and
@@ -1379,10 +1379,9 @@ def generate_geometry_references(output_dir=REFERENCE_DIR, verbose=True,
 def load_reference(setting_name, reference_dir=REFERENCE_DIR):
     """Load an analytical reference as a CADET object, or return None.
 
-    Intended for the ref_files argument of
-    bench_func.run_convergence_analysis: settings without an analytical
+    Intended as the reference of a benchmark: settings without an analytical
     solution (and missing reference files) simply yield None, which makes the
-    convergence analysis fall back to the self-convergence reference.
+    run fall back to the self-convergence reference.
 
     Parameters
     ----------

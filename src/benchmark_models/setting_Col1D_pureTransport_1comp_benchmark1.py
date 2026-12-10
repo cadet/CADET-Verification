@@ -11,45 +11,23 @@ evaluated on the spatial discretization grid (DG: LGL nodes per element,
 FV: cell centers). Advection and dispersion can be switched on/off
 independently.
 
-Note that the nodal initial condition (INIT_STATE) depends on the spatial
-grid, i.e. the model must be rebuilt for every refinement level (a pure
-NELEM/NCOL update as done in bench_func.create_object_from_config would leave
-a stale initial condition).
-To this end, this module provides create_convergence_object, which is
-compatible with the disc_refinement_functions interface of
-bench_func.run_convergence_analysis, e.g.
+Note that the nodal initial condition (INIT_STATE), the grid faces and the
+prescribed area and porosity profiles all depend on the spatial grid, i.e. the
+model must be rebuilt for every refinement level; writing a new element count
+over an existing configuration would leave a stale initial condition.
 
-    from functools import partial
-    import src.benchmark_models.setting_Col1D_pureTransport_1comp_benchmark1 as setting
-
-    model_kwargs = dict(
-        spatial_method_bulk=3, column_geometry='AXIAL_FLOW_FRUSTUM',
-        advection=True, dispersion=True, write_solution_bulk=True
-    )
-
-    addition = {
-        'cadet_config_jsons': [setting.get_model(**model_kwargs)],
-        'cadet_config_names': ['frustCol1D_pureTransport_1comp_benchmark1'],
-        ...
-        'ax_discs': [[bench_func.disc_list(8, 9)]],  # = 8 * 2^disc_idx elements
-        'disc_refinement_functions': [[
-            partial(setting.create_convergence_object,
-                    setting_name='frustCol1D_pureTransport_1comp_benchmark1',
-                    base_refinement=1, model_kwargs=model_kwargs)
-        ]]
-    }
-
-where ax_discs must be consistent with 8 * base_refinement * 2^disc_idx.
+This module therefore implements ``build(discretization)`` itself, reading the
+resolution back out of the discretization it is given and calling get_model
+with it, see src/benchmark/model.py. The grid is resolved in multiples of
+ELEMENTS_PER_REFINEMENT elements, which is what a benchmark's baseline and
+refinement have to state.
 
 """
 
-import copy
-
 from addict import Dict
 import numpy as np
-from cadet import Cadet
 
-from src.utility.convergence import LGL_NodesWeights, generate_1D_name
+from src.utility.convergence import LGL_NodesWeights
 from src.benchmark.discretization import values_at
 from src.benchmark.model import apply_discretization
 from src.benchmark_models.setting_Col1D_lin_1comp_benchmark1 import (
@@ -914,97 +892,6 @@ def get_model(
     model.input['return'].unit_001.write_solution_bulk = kwargs.get('write_solution_bulk', 1)
     model.input['return'].unit_002.write_solution_inlet = 0
     model.input['return'].unit_002.write_solution_outlet = 0
-
-    return model
-
-
-def create_convergence_object(
-        config_data=None,
-        setting_name='Col1D_pureTransport_1comp_benchmark1',
-        unit_id='001',
-        disc_idx=0,
-        output_path=None,
-        idas_abstol=None,
-        only_return_name=False,
-        base_refinement=1,
-        model_kwargs=None,
-        grid_type=None,
-        **kwargs):
-    """Create the Cadet object for one refinement level of the EOC sweep.
-
-    Compatible with the disc_refinement_functions interface of
-    bench_func.run_convergence_analysis (see module docstring for usage).
-    In contrast to bench_func.create_object_from_config, the configuration is
-    rebuilt from scratch via get_model for every refinement level, since the
-    nodal initial condition depends on the spatial grid. config_data is
-    therefore ignored.
-
-    Parameters
-    ----------
-    config_data : dict
-        Ignored, exists for interface compatibility.
-    setting_name : string
-        Name prefix of the simulation files.
-    unit_id : string
-        Unit ID of the refined column unit, must be '001' for this setting.
-    disc_idx : int
-        Index of the refinement level, starting at zero.
-    output_path : string
-        Path to the output folder.
-    idas_abstol : float
-        Absolute time integration tolerance, mapped to get_model's
-        idas_reftol if that is not given in model_kwargs.
-    only_return_name : bool
-        If True, only the simulation file name is returned.
-    base_refinement : int
-        Refinement of the coarsest level, i.e. level disc_idx has
-        8 * base_refinement * 2^disc_idx elements/cells.
-    model_kwargs : dict
-        Keyword arguments passed to get_model, must contain
-        spatial_method_bulk.
-    grid_type : str, optional
-        'equidistant' or 'equivolume' (see get_normalized_grid_faces);
-        overrides model_kwargs['grid_type'] if given. Equivolume grids are
-        non-equidistant for the radial shell and frustum geometries (CADET
-        receives them via GRID_FACES) and nest under the dyadic refinement
-        of this sweep, so the fine reference can be restricted exactly.
-
-    Returns
-    -------
-    Cadet object or string
-        Cadet object with saved h5 file, or the file name if only_return_name.
-    """
-    if unit_id != '001':
-        raise ValueError(
-            "This setting defines the column as unit_001, got unit_id=" + unit_id
-        )
-
-    model_kwargs = {} if model_kwargs is None else dict(model_kwargs)
-    if 'spatial_method_bulk' not in model_kwargs:
-        raise ValueError(
-            "model_kwargs must specify spatial_method_bulk."
-        )
-    if grid_type is not None:
-        model_kwargs['grid_type'] = grid_type
-    if idas_abstol is not None:
-        model_kwargs.setdefault('idas_reftol', idas_abstol)
-
-    config = get_model(refinement=base_refinement * 2 ** disc_idx, **model_kwargs, **kwargs)
-
-    disc = config['input']['model']['unit_' + unit_id]['discretization']
-    if disc['SPATIAL_METHOD'] == "DG":
-        config_name = generate_1D_name(setting_name, disc['POLYDEG'], disc['NELEM'])
-    else:
-        config_name = generate_1D_name(setting_name, 0, disc['NCOL'])
-
-    model = Cadet()
-    model.root.input = copy.deepcopy(config['input'])
-
-    if output_path is not None:
-        model.filename = str(output_path) + '/' + config_name
-        if only_return_name:
-            return model.filename
-        model.save()
 
     return model
 

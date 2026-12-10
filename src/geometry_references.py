@@ -24,9 +24,8 @@ CADET reference
 
 Neither kind is required. A setting that names no CADET reference, or names one
 that is not in the reference data directory, is reported as None, upon which
-bench_func.run_convergence_analysis falls back to its built-in self-convergence,
-i.e. it computes the finest discretization of each method itself and excludes it
-from that method's sweep.
+the run falls back to self-convergence, i.e. it computes the finest
+discretization of each method itself and excludes it from that method's sweep.
 
 References are inputs, not results: running a study never computes or rewrites
 one. A new CADET reference is produced by simulating the intended resolution

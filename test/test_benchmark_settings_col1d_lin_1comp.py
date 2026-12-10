@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The registered benchmarks have to keep producing what bench_configs did.
+"""The registered benchmarks have to keep producing the established sweeps.
 
-The expected values are the ``ax_discs``/``par_discs`` entries of
-``bench_configs.axial_flow_benchmark_dg`` and ``_fv``, written out. A changed
-baseline that moves a published convergence curve fails here rather than in a
-release.
+The expected values are the axial and particle resolutions the axial flow
+chromatography benchmarks ran before they were stated as benchmark
+definitions, written out. A changed baseline that moves a published
+convergence curve fails here rather than in a release.
 """
 
 import pytest
