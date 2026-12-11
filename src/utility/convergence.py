@@ -3556,11 +3556,12 @@ def mult_sim_rerun(file_path, cadet_path, n_wdh):
     cadet_path : String
         Path to cadet executable.
     n_wdh : int
-        Number of reruns per simulation
+        Number of runs the fastest is taken from, the run that produced the
+        file included. The files must hold a run already.
     """
     model = Cadet()
     model.install_path = cadet_path
-    
+
     files = os.listdir(file_path)
 
     for file in files:  # file = files[0]
@@ -3568,14 +3569,11 @@ def mult_sim_rerun(file_path, cadet_path, n_wdh):
         if (re.search('.h5', file)):
 
             model.filename = file_path + "/" + file
-            success = model.run_load()
-            if not success.return_code == 0:
-                print(success)
-                break
+            model.load_from_file()
 
             best_sim_time = model.root.meta.time_sim
 
-            for i in range(0, n_wdh):
+            for i in range(1, n_wdh):
 
                 success = model.run_load()
                 if not success.return_code == 0:
