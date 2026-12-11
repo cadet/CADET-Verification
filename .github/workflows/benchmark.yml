@@ -372,6 +372,11 @@ jobs:
           echo "first=$(ls -d builds/*/ | head -1)" >> $GITHUB_OUTPUT
 
       - name: Run benchmark
+        # Python buffers its output when it writes to a pipe, so a run that is cut
+        # short loses every line it had printed. The job is long and that output is
+        # all there is to say where the time went.
+        env:
+          PYTHONUNBUFFERED: "1"
         run: |
           # Any installation on the PATH serves to write the simulation files, the
           # measured ones are selected per series through --cadet-paths
