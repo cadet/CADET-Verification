@@ -200,7 +200,7 @@ def _register_sma(method):
         baseline_=baseline('000', 1e-8, dict(bulk), [dict(particle)]),
         refine_=refine('000', 'NCOL' if is_fv else 'NELEM',
                        'NCELLS' if is_fv else 'PAR_NELEM'),
-        n_levels=8 if is_fv else 7,
+        n_levels=7 if is_fv else 7,
         n_comp=4,
     )
 

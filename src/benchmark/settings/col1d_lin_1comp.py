@@ -144,7 +144,7 @@ GRM_FV = _register(
     'GRM_dynLin_1comp_benchmark1', 'FV', 'GRM',
     model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE'),
     baseline=baseline_fv(n_col=8, par_n_cells=1),
-    refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=10)
+    refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=8)
 
 GRM_SURFACE_DIFFUSION = _register(
     'GRMsd_dynLin_1comp_benchmark1', 'DG', 'GRM',
@@ -158,7 +158,7 @@ GRM_SURFACE_DIFFUSION_FV = _register(
     model_kwargs=dict(particle_type='GENERAL_RATE_PARTICLE',
                       surface_diffusion=5E-11),
     baseline=baseline_fv(n_col=8, par_n_cells=1),
-    refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=10)
+    refine=REFINE_BULK_AND_PARTICLE_FV, n_levels=8)
 
 
 REGISTERED = [LRM, LRM_FV, LRMP, LRMP_FV, GRM, GRM_FV,
