@@ -84,21 +84,21 @@ VD_A, VD_B, VD_C = ph.fit_van_deemter(ET)
 
 CONFIGS = {
     'cylinder': dict(
-        geometry='AXIAL_FLOW_FRUSTUM',
+        geometry='CONICAL_FRUSTUM',
         Fv=TABLE1['cylinder']['Fv'],
-        forward_flow=1,
+        flow_direction=1,
         label=r'$\rho_s=1$', color='k',
     ),
     'cone_s2': dict(
-        geometry='AXIAL_FLOW_FRUSTUM',
+        geometry='CONICAL_FRUSTUM',
         Fv=TABLE1['cone_s2']['Fv'],
-        forward_flow=0,   # flow enters the SMALL end -> narrow-to-wide (rho_s=2)
+        flow_direction=-1,   # flow enters the SMALL end -> narrow-to-wide (rho_s=2)
         label=r'$\rho_s=2$', color='red',
     ),
     'cone_s05': dict(
-        geometry='AXIAL_FLOW_FRUSTUM',
+        geometry='CONICAL_FRUSTUM',
         Fv=TABLE1['cone_s05']['Fv'],
-        forward_flow=1,   # flow enters the LARGE end -> wide-to-narrow (rho_s=0.5)
+        flow_direction=1,   # flow enters the LARGE end -> wide-to-narrow (rho_s=0.5)
         label=r'$\rho_s=0.5$', color='blue',
     ),
 }
@@ -138,11 +138,11 @@ def get_model(cadet_path, config_key, spatial_method='FV', ncol=16, dg_polydeg=4
 
     # --- Column ---
     col = m.unit_001
-    col.unit_type = 'COLUMN_MODEL_1D'
+    col.unit_type = 'COLUMN'
     col.geometry = cfg['geometry']
     col.ncomp = 1
     col.bed_length = L_BED
-    col.forward_flow = [cfg['forward_flow']]
+    col.flow_direction = [cfg['flow_direction']]
     if cfg['label'] == r'$\rho_s=1$':
         col.cross_section_area_small_end = np.pi * R_CYL ** 2
         col.cross_section_area_large_end = np.pi * R_CYL ** 2
@@ -395,7 +395,7 @@ def main(cadet_path=CADET_PATH, output_path=OUTPUT_PATH):
         cfg = CONFIGS[key]
         print(f"\nRunning CADET (DG, POLYDEG=4, NELEM=128) for configuration '{key}' "
               f"({cfg['geometry']}, Fv={cfg['Fv']/ML_MIN:.2f} mL/min, "
-              f"forward_flow={cfg['forward_flow']})...")
+              f"flow_direction={cfg['flow_direction']})...")
         t_sim, c_sim, c_inlet = run_model(cadet_path, output_path, key, spatial_method=spatial_method, dg_polydeg=4, ncol=128,
                                            t_end=400.0, n_points=4000)
         chromatograms[key] = c_sim

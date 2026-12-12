@@ -42,9 +42,9 @@ def get_model():
     
     
     # Column unit
-    model.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.input.model.unit_001.forward_flow = 1
+    model.input.model.unit_001.unit_type = 'COLUMN'
+    model.input.model.unit_001.geometry = 'CYLINDER'
+    model.input.model.unit_001.flow_direction = 1
     model.input.model.unit_001.cross_section_area = 6.e-05 / (0.000575 * 0.37)
     model.input.model.unit_001.bed_length = 0.014
     model.input.model.unit_001.col_porosity = 0.37

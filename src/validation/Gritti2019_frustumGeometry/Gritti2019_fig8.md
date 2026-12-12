@@ -46,15 +46,15 @@ and velocity (Eqs. 4–5), with all band broadening in an aggregate, axially
 varying plate height H(xi). There is no film- or pore-diffusion sub-model and
 no mass-transfer parameter is reported for any analyte. The matching CADET
 choice is therefore the equilibrium particle, i.e. `HAS_FILM_DIFFUSION=0` on a
-`COLUMN_MODEL_1D` particle type: one `TOTAL_POROSITY`, axial dispersion only
+`UNIT_TYPE='COLUMN'` particle type: one `TOTAL_POROSITY`, axial dispersion only
 and local equilibrium.
 
-**Geometry.** `GEOMETRY='AXIAL_FLOW_FRUSTUM'` for the two conical runs and
-`GEOMETRY='AXIAL_FLOW_CYLINDER'` for the cylindrical reference.
-`FORWARD_FLOW` picks which end is the inlet, so the same frustum — same
+**Geometry.** `GEOMETRY='CONICAL_FRUSTUM'` for the two conical runs and
+`GEOMETRY='CYLINDER'` for the cylindrical reference.
+`FLOW_DIRECTION` picks which end is the inlet, so the same frustum — same
 `CROSS_SECTION_AREA_SMALL_END`, `_LARGE_END` and `BED_LENGTH` — serves both
-rho_s = 2 (`FORWARD_FLOW=0`, entering the 2.1 mm end) and rho_s = 0.5
-(`FORWARD_FLOW=1`, entering the 4.2 mm end). That mirrors the experiment, where
+rho_s = 2 (`FLOW_DIRECTION=-1`, entering the 2.1 mm end) and rho_s = 0.5
+(`FLOW_DIRECTION=1`, entering the 4.2 mm end). That mirrors the experiment, where
 Table 3's caption describes rho_s = 0.5 as the same conical column after
 reversing the flow.
 

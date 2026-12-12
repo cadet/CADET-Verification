@@ -645,9 +645,9 @@
       }
     },
     "unit_001": {
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
-      "FORWARD_FLOW": 1,
+      "UNIT_TYPE": "COLUMN",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
       "NCOMP": 1,
       "NPARTYPE": 0,
       "COL_POROSITY": 1,

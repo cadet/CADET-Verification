@@ -19,9 +19,14 @@ def get_model():
     # ------------------------------------------------------------
     m.input.model.nunits = 3
     m.input.model.connections.nswitches = 1
+    # The column holds no particles, so its porosity is one. The flow rate carries what the
+    # porosity used to, which keeps the interstitial velocity Q / (A eps) of the setting.
+    former_porosity = 0.37
+    flow_rate = 6.0e-05 / former_porosity
+
     m.input.model.connections.switch_000.connections = [
-        0.0, 1.0, -1.0, -1.0, 6.0e-05,
-        1.0, 2.0, -1.0, -1.0, 6.0e-05,
+        0.0, 1.0, -1.0, -1.0, flow_rate,
+        1.0, 2.0, -1.0, -1.0, flow_rate,
     ]
     m.input.model.connections.switch_000.section = 0
 
@@ -56,7 +61,7 @@ def get_model():
     # Frustum column
     # ------------------------------------------------------------
     col = m.input.model.unit_001
-    col.unit_type = "COLUMN_MODEL_1D"
+    col.unit_type = "COLUMN"
     col.ncomp = 1
 
     # No particle model: pure bulk transport
@@ -67,10 +72,10 @@ def get_model():
     col.cross_section_area_small_end = np.pi * 0.1823 * 0.1823       # m, chosen to get 5.75e-4 interstitial velocity
     col.cross_section_area_large_end = np.pi * 0.2235 * 0.2235       # m   (same 1.5 area expansion)
     # new interface, used for DG already, but not for FV, so we need to set it here
-    col.geometry = "AXIAL_FLOW_FRUSTUM"
-    col.forward_flow = 1
+    col.geometry = "CONICAL_FRUSTUM"
+    col.flow_direction = 1
     
-    col.col_porosity = 0.37
+    col.col_porosity = 1.0
     col.col_dispersion = [5.0e-7]       # m^2/s
 
     # Initial condition

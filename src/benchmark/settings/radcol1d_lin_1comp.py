@@ -64,13 +64,13 @@ def bulk_dg(n_elem, solver=None):
 def particle_fv(n_cells=1):
 
     return {'SPATIAL_METHOD': 'FV', 'NCELLS': n_cells,
-            'FV_BOUNDARY_ORDER': 2, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+            'FV_BOUNDARY_ORDER': 2, 'DISC_TYPE': 'EQUIDISTANT'}
 
 
 def particle_dg(n_elem=1):
 
     return {'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': POLYDEG,
-            'PAR_NELEM': n_elem, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+            'PAR_NELEM': n_elem, 'DISC_TYPE': 'EQUIDISTANT'}
 
 
 def baseline(bulk, particle=None):

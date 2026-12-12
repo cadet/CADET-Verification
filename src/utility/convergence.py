@@ -55,8 +55,7 @@ _DG_models_ = [
 _FV_models_ = [
     "GENERAL_RATE_MODEL",
     "LUMPED_RATE_MODEL_WITH_PORES",
-    "LUMPED_RATE_MODEL_WITHOUT_PORES",
-    "GENERAL_RATE_MODEL_2D"
+    "LUMPED_RATE_MODEL_WITHOUT_PORES"
 ]
 _methods_ = ["DGSEM", "collocation_DGSEM", "FV"]
 
@@ -488,6 +487,38 @@ def get_axial_coordinates(simulation, unit='001'):
     )
 
 
+def is_two_dimensional(simulation, unit='001'):
+    """Whether a unit resolves the bulk in two dimensions.
+
+    The unit type of a column states what it holds, SPATIAL_RESOLUTION_BULK how
+    it is resolved in space, which defaults to one dimension.
+    """
+    unit_group = sim_go_to(
+        get_simulation(simulation).root, ['input', 'model', 'unit_' + unit]
+    )
+    resolution = get_case_insensitive(unit_group, 'SPATIAL_RESOLUTION_BULK')
+
+    if resolution is not None:
+        return str(resolution).strip("b'\"") == '2D'
+
+    # A simulation that predates SPATIAL_RESOLUTION_BULK, such as a reference
+    # solution kept from an earlier interface, states it in its unit type.
+    unit_type = get_case_insensitive(unit_group, 'UNIT_TYPE')
+
+    return bool(re.search('2D', str(unit_type)))
+
+
+def get_column_radius(simulation, unit='001'):
+    """Radius of a cylindrical column, from its mandatory cross section area."""
+    unit_group = sim_go_to(
+        get_simulation(simulation).root, ['input', 'model', 'unit_' + unit]
+    )
+    area = float(np.asarray(
+        get_case_insensitive(unit_group, 'CROSS_SECTION_AREA')).ravel()[0])
+
+    return np.sqrt(area / np.pi)
+
+
 def get_radial_coordinates(simulation, unit='001'):
     """Get radial coordinates from simulation
 
@@ -504,13 +535,7 @@ def get_radial_coordinates(simulation, unit='001'):
     np.array
         Solution vector.
     """
-    unit_type = sim_go_to(
-        get_simulation(simulation).root, ['input',
-                                          'model',
-                                          'unit_' + unit,
-                                          'unit_type']
-    )
-    if not re.search("2D", str(unit_type)):
+    if not is_two_dimensional(simulation, unit):
         raise ValueError(
             "Simulation does not have radial coordinates!"
         )
@@ -1186,21 +1211,21 @@ def _get_fv_bulk_geometry_weighting(simulation, unit):
     geometry = _get_str('geometry')
     unit_type = _get_str('unit_type')
 
-    if geometry == 'RADIAL_FLOW_CYLINDER_SHELL' or 'RADIAL' in unit_type:
+    if geometry == 'CYLINDER_ANNULUS' or 'RADIAL' in unit_type:
         weight_power = 1
-    elif geometry == 'AXIAL_FLOW_FRUSTUM' or 'FRUSTUM' in unit_type:
+    elif geometry == 'CONICAL_FRUSTUM' or 'FRUSTUM' in unit_type:
         weight_power = 2
     else:
         return 0, None, None
 
-    if geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+    if geometry == 'CYLINDER_ANNULUS':
         # r(xi=0) = inner radius, r(xi=1) = outer radius, derived from the mandatory
         # CROSS_SECTION_AREA_OUTER/CYLINDER_HEIGHT/BED_LENGTH (CROSS_SECTION_AREA_INNER is only an
         # optional double-check field and may not be present).
         height = float(np.asarray(_get('cylinder_height')).ravel()[0])
         r_outer = float(np.asarray(_get('cross_section_area_outer')).ravel()[0]) / (2.0 * np.pi * height)
         r_inner = r_outer - float(np.asarray(_get('bed_length')).ravel()[0])
-    elif geometry == 'AXIAL_FLOW_FRUSTUM':
+    elif geometry == 'CONICAL_FRUSTUM':
         # r(xi=0) = large-end radius, r(xi=1) = small-end radius (CADET-Core places the large end
         # at the start of the bed and the small end at x = bed_length).
         r_inner = np.sqrt(float(np.asarray(_get('cross_section_area_large_end')).ravel()[0]) / np.pi)
@@ -2237,17 +2262,17 @@ def generate_parDisc_name(disc, bulkDiscName=None):
     
     suffix = ""
     
-    par_disc_type = get_case_insensitive(disc, 'PAR_DISC_TYPE')
+    disc_type = get_case_insensitive(disc, 'DISC_TYPE')
 
     # EQUIDISTANT_PAR is the spelling of older files. It names an equidistant
     # grid just as EQUIDISTANT does, which is what CADET-Core gave those files,
     # since it never recognized the value and fell back to the default.
-    if par_disc_type is not None:
-        if not isinstance(par_disc_type, str) and len(par_disc_type) == 1:
-            par_disc_type = par_disc_type[0]
-        if isinstance(par_disc_type, bytes):
-            par_disc_type = par_disc_type.decode('utf-8')
-        suffix = "" if par_disc_type in (
+    if disc_type is not None:
+        if not isinstance(disc_type, str) and len(disc_type) == 1:
+            disc_type = disc_type[0]
+        if isinstance(disc_type, bytes):
+            disc_type = disc_type.decode('utf-8')
+        suffix = "" if disc_type in (
             "EQUIDISTANT", "EQUIDISTANT_PAR") else "nonEq"
     
     if name == "parFV":
@@ -3351,9 +3376,8 @@ def recalculate_results(file_path, model,
         
     elif which == 'radial_outlet':
         
-        extra_keys['domain_end'] = sim_go_to(get_simulation(file_path+exact_name).root,
-                  ['input', 'model', 'unit_'+unit, 'col_radius']
-                  )
+        extra_keys['domain_end'] = get_column_radius(
+            file_path+exact_name, unit)
         extra_keys['ref_coords'] = get_radial_coordinates(file_path+exact_name, unit)
         nRad = len(extra_keys['ref_coords'])
         reference = []

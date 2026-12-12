@@ -131,7 +131,7 @@ def set_discretization(
     """Apply GRM/LRM discretization settings from the notebook implementation."""
 
     columns = {
-        "COLUMN_MODEL_1D",
+        "COLUMN",
         "GENERAL_RATE_MODEL",
         "LUMPED_RATE_MODEL_WITH_PORES",
         "LUMPED_RATE_MODEL_WITHOUT_PORES",
@@ -144,7 +144,7 @@ def set_discretization(
         unit.particle_type_000.nbound = list(n_bound) if n_bound is not None else unit.ncomp * [0]
         unit.particle_type_000.discretization.spatial_method = "FV"
         unit.particle_type_000.discretization.ncells = n_par
-        unit.particle_type_000.discretization.par_disc_type = "EQUIDISTANT"
+        unit.particle_type_000.discretization.disc_type = "EQUIDISTANT"
         unit.discretization.spatial_method = "FV"
         unit.discretization.ncol = n_col
         unit.discretization.use_analytic_jacobian = 1
@@ -289,9 +289,9 @@ def get_model(
     model.root.input.model.unit_000.ncomp = 1
     model.root.input.model.unit_000.inlet_type = "PIECEWISE_CUBIC_POLY"
 
-    model.root.input.model.unit_001.unit_type = "COLUMN_MODEL_1D"
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = "COLUMN"
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = 1
 
     derived = _apply_column_hydrodynamics(model, column)

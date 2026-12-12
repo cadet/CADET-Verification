@@ -39,11 +39,11 @@ def get_model():
     m.input.model.unit_000.sec_001.cube_coeff  = [0.0]
 
     column = m.input.model.unit_001
-    column.unit_type = 'MULTI_CHANNEL_TRANSPORT'
+    column.unit_type = 'MULTICHANNEL'
     column.ncomp = 1
     column.bed_length = 1.0
     column.col_dispersion = [1e-4]
-    column.velocity = [0.01]
+    column.flow_direction = [1]
     column.init_c = [0.0]
     column.nchannel = 1
     column.channel_cross_section_areas = [1.0]

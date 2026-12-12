@@ -24,7 +24,7 @@ from src.utility import convergence
 COLUMN_COMMON = {
     'SPATIAL_METHOD': 'DG',
     'USE_COLLOCATION_DG': 0,
-    'PAR_DISC_TYPE': 'EQUIDISTANT',
+    'DISC_TYPE': 'EQUIDISTANT',
     'USE_ANALYTIC_JACOBIAN': 1,
     'RECONSTRUCTION': 'WENO',
     'GS_TYPE': 1,

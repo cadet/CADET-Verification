@@ -55,16 +55,17 @@ def get_model():
     m.input.model.unit_000.sec_001.cube_coeff  = [0.0]
 
     column = m.input.model.unit_001
-    column.unit_type = 'COLUMN_MODEL_2D'
+    column.unit_type = 'COLUMN'
+    column.spatial_resolution_bulk = '2D'
+    column.geometry = 'CYLINDER'
     column.ncomp = 1
     column.npartype = 1
     column.bed_length = 1.0
-    column.col_radius = col_radius
     column.cross_section_area = np.pi * col_radius**2
     column.col_dispersion_axial = [1e-4]
     column.col_dispersion_radial = [1e-6]
     column.col_porosity = col_porosity
-    column.velocity = velocity
+    column.flow_direction = 1
     column.init_c = [0.0]
     column.par_type_volfrac = 1.0
 
@@ -94,7 +95,7 @@ def get_model():
     par_disc = par.discretization
     par_disc.SPATIAL_METHOD = 'FV'
     par_disc.NCELLS = 1
-    par_disc.PAR_DISC_TYPE = ['EQUIDISTANT']
+    par_disc.DISC_TYPE = ['EQUIDISTANT']
 
     m.input.model.unit_002.unit_type = 'OUTLET'
     m.input.model.unit_002.ncomp = 1

@@ -164,37 +164,54 @@ def cell_count(unit):
 
 
 def grid_faces(unit, grid, n_cells):
-    """The faces @p grid puts on the interval @p unit is discretized over."""
+    """The faces @p grid puts on the interval @p unit is discretized over.
+
+    Returned in the normalized interval [0, 1], which is how CADET-Core takes
+    them: they say how the interval is divided, not how far it reaches. For a
+    cylinder annulus 0 is the inner and 1 the outer radius.
+    """
 
     geometry = unit.get('geometry')
     unit_type = unit.get('unit_type')
+    two_dimensional = unit.get('spatial_resolution_bulk') == '2D'
 
-    if geometry == 'AXIAL_FLOW_CYLINDER' or unit_type in (
-            'MULTI_CHANNEL_TRANSPORT', 'COLUMN_MODEL_2D'):
-        return grid(0.0, unit['bed_length'], n_cells)
+    if geometry == 'CYLINDER' or unit_type == 'MULTICHANNEL' or two_dimensional:
+        start, end = 0.0, unit['bed_length']
+        faces = grid(start, end, n_cells)
 
-    if geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+    elif geometry == 'CYLINDER_ANNULUS':
         # r1 (outer) from the mandatory cross_section_area_outer/cylinder_height,
         # r0 (inner) from the mandatory bed_length (cross_section_area_inner is
         # only an optional double-check field and may not be present).
         r1 = unit['cross_section_area_outer'] / (
             2.0 * np.pi * unit['cylinder_height'])
-        return grid(r1 - unit['bed_length'], r1, n_cells)
+        start, end = r1 - unit['bed_length'], r1
+        faces = grid(start, end, n_cells)
 
-    if geometry == 'AXIAL_FLOW_FRUSTUM':
+    elif geometry == 'CONICAL_FRUSTUM':
+        start, end = 0.0, unit['bed_length']
 
         if getattr(grid, '__name__', None) == 'grid_frustum_equivolume':
-            return grid(
-                0.0, unit['bed_length'],
+            faces = grid(
+                start, end,
                 np.sqrt(unit['cross_section_area_small_end'] / np.pi),
                 np.sqrt(unit['cross_section_area_large_end'] / np.pi),
                 n_cells)
+        else:
+            faces = grid(start, end, n_cells)
 
-        return grid(0.0, unit['bed_length'], n_cells)
+    else:
+        raise Exception(
+            f"Uknown unit geometry: {geometry} or unit type: {unit_type}. "
+            "Cannot set non-equidistant grid.")
 
-    raise Exception(
-        f"Uknown unit geometry: {geometry} or unit type: {unit_type}. "
-        "Cannot set non-equidistant grid.")
+    normalized = (np.asarray(faces, dtype=float) - start) / (end - start)
+
+    # The ends are exact by construction, whatever the arithmetic says
+    normalized[0] = 0.0
+    normalized[-1] = 1.0
+
+    return normalized
 
 
 def write_grid_faces(config, grid, unit_id='001', key='GRID_FACES'):
@@ -202,6 +219,7 @@ def write_grid_faces(config, grid, unit_id='001', key='GRID_FACES'):
 
     unit = config['input']['model']['unit_' + unit_id]
     unit['discretization'][key] = grid_faces(unit, grid, cell_count(unit))
+    unit['discretization'][key.replace('GRID_FACES', 'DISC_TYPE')] = 'USER_DEFINED'
 
     return config
 

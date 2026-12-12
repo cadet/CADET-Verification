@@ -157,13 +157,13 @@ COL_DISP_MODIFIER = 1.0e-6  # dimensionless scale factor for the ACN modifier: a
 # CADET model definition
 # ---------------------------------------------------------------------------
 COLUMNS = {
-    'cylinder': dict(geometry='AXIAL_FLOW_FRUSTUM', Fv=FV_CYL, forward_flow=1,
+    'cylinder': dict(geometry='CONICAL_FRUSTUM', Fv=FV_CYL, flow_direction=1,
                       tR_ref=TR_GRAD_CYL_MIN, mu2_ref=MU2_GRAD_CYL,
                       color='k', label=r'$\rho_s=1$'),
-    'cone_s2': dict(geometry='AXIAL_FLOW_FRUSTUM', Fv=FV_CON, forward_flow=0,
+    'cone_s2': dict(geometry='CONICAL_FRUSTUM', Fv=FV_CON, flow_direction=-1,
                      tR_ref=TR_GRAD_S2_MIN, mu2_ref=MU2_GRAD_S2,
                      color='tab:red', label=r'$\rho_s=2$'),
-    'cone_s05': dict(geometry='AXIAL_FLOW_FRUSTUM', Fv=FV_CON, forward_flow=1,
+    'cone_s05': dict(geometry='CONICAL_FRUSTUM', Fv=FV_CON, flow_direction=1,
                       tR_ref=TR_GRAD_S05_MIN, mu2_ref=MU2_GRAD_S05,
                       color='tab:blue', label=r'$\rho_s=0.5$'),
 }
@@ -233,7 +233,7 @@ def get_model(cadet_path, column, spatial_method='DG', nelem=128, polydeg=4, nco
 
     # --- Column ---
     col = m.input.model.unit_001
-    col.unit_type = 'COLUMN_MODEL_1D'
+    col.unit_type = 'COLUMN'
     col.geometry = cfg['geometry']
     col.ncomp = 2
     col.bed_length = L
@@ -245,7 +245,7 @@ def get_model(cadet_path, column, spatial_method='DG', nelem=128, polydeg=4, nco
         col.cross_section_area_large_end = PI * RE_LARGE ** 2
     else:
         raise ValueError(f"Unexpected column key: {column}")
-    col.forward_flow = [cfg['forward_flow']]
+    col.flow_direction = [cfg['flow_direction']]
     col.total_porosity = EPS_T
     col.npartype = 1
     col.par_type_volfrac = [1.0]
