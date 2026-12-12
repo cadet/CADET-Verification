@@ -66,9 +66,9 @@ def SMB_model1():
     smb_model.model.unit_003.unit_type = 'OUTLET'
 
     # Columns
-    smb_model.model.unit_004.unit_type = 'COLUMN_MODEL_1D'
-    smb_model.model.unit_004.geometry = 'AXIAL_FLOW_CYLINDER'
-    smb_model.model.unit_004.forward_flow = 1
+    smb_model.model.unit_004.unit_type = 'COLUMN'
+    smb_model.model.unit_004.geometry = 'CYLINDER'
+    smb_model.model.unit_004.flow_direction = 1
     smb_model.model.unit_004.ncomp = n_comp
     smb_model.model.unit_004.npartype = 1
     smb_model.model.unit_004.total_porosity = 0.38
@@ -334,9 +334,9 @@ def Cyclic_model1(analytical_reference=False):
     Cyclic_model.root.input.model.unit_003.unit_type = 'OUTLET'
 
     # Unit LRMP2
-    Cyclic_model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    Cyclic_model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    Cyclic_model.root.input.model.unit_001.forward_flow = 1
+    Cyclic_model.root.input.model.unit_001.unit_type = 'COLUMN'
+    Cyclic_model.root.input.model.unit_001.geometry = 'CYLINDER'
+    Cyclic_model.root.input.model.unit_001.flow_direction = 1
     Cyclic_model.root.input.model.unit_001.ncomp = n_comp
     Cyclic_model.root.input.model.unit_001.npartype = 1
     Cyclic_model.root.input.model.unit_001.col_porosity = 0.37
@@ -476,9 +476,9 @@ def Acyclic_model1(analytical_reference=False):
     Acyclic_model.root.input.model.unit_006.unit_type = 'OUTLET'
 
     # Unit LRMP3
-    Acyclic_model.root.input.model.unit_002.unit_type = 'COLUMN_MODEL_1D'
-    Acyclic_model.root.input.model.unit_002.geometry = 'AXIAL_FLOW_CYLINDER'
-    Acyclic_model.root.input.model.unit_002.forward_flow = 1
+    Acyclic_model.root.input.model.unit_002.unit_type = 'COLUMN'
+    Acyclic_model.root.input.model.unit_002.geometry = 'CYLINDER'
+    Acyclic_model.root.input.model.unit_002.flow_direction = 1
     Acyclic_model.root.input.model.unit_002.ncomp = n_comp
     Acyclic_model.root.input.model.unit_002.npartype = 1
     Acyclic_model.root.input.model.unit_002.col_porosity = 0.37

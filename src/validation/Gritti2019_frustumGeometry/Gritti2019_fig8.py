@@ -154,18 +154,18 @@ def get_model(cadet_path, config, col_dispersion_base, t_end=330.0, n_points=220
     """
     if config == 'cylinder':
         Q = Q_CYL
-        geometry = 'AXIAL_FLOW_CYLINDER'
-        forward_flow = 1
+        geometry = 'CYLINDER'
+        flow_direction = 1
         area_entrance = area_cyl(R_CYL)
     elif config == 'cone_s2':
         Q = Q_CONE
-        geometry = 'AXIAL_FLOW_FRUSTUM'
-        forward_flow = 0   # enter at the SMALL (2.1 mm) end
+        geometry = 'CONICAL_FRUSTUM'
+        flow_direction = -1  # enter at the SMALL (2.1 mm) end
         area_entrance = area_cyl(R_SMALL)
     elif config == 'cone_s05':
         Q = Q_CONE
-        geometry = 'AXIAL_FLOW_FRUSTUM'
-        forward_flow = 1   # enter at the LARGE (4.2 mm) end
+        geometry = 'CONICAL_FRUSTUM'
+        flow_direction = 1   # enter at the LARGE (4.2 mm) end
         area_entrance = area_cyl(R_LARGE)
     else:
         raise ValueError(config)
@@ -214,16 +214,16 @@ def get_model(cadet_path, config, col_dispersion_base, t_end=330.0, n_points=220
 
     # --- Column ---
     col = m.input.model.unit_001
-    col.unit_type = 'COLUMN_MODEL_1D'
+    col.unit_type = 'COLUMN'
     col.geometry = geometry
     col.ncomp = 2
     col.npartype = 1
     col.bed_length = L_COL
-    col.forward_flow = [forward_flow]
+    col.flow_direction = [flow_direction]
     col.total_porosity = EPS_T
     col.init_c = [PHI0, 0.0]
 
-    if geometry == 'AXIAL_FLOW_CYLINDER':
+    if geometry == 'CYLINDER':
         col.cross_section_area = area_cyl(R_CYL)
     else:
         col.cross_section_area_small_end = area_cyl(R_SMALL)
@@ -282,7 +282,7 @@ def get_model(cadet_path, config, col_dispersion_base, t_end=330.0, n_points=220
     col.particle_type_000.adsorption.mpm_linear_threshold = 0.0
 
     col.particle_type_000.discretization.SPATIAL_METHOD = 'DG'
-    col.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
+    col.particle_type_000.discretization.DISC_TYPE = 'EQUIDISTANT'
     col.particle_type_000.discretization.PAR_POLYDEG = 1
     col.particle_type_000.discretization.PAR_NELEM = 1
 

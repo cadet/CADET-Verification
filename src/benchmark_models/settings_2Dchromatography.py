@@ -205,20 +205,23 @@ def GRM2D_linBnd_benchmark1(
     if transport_model is not None:
         column.UNIT_TYPE = transport_model
     else:
-        column.UNIT_TYPE = 'COLUMN_MODEL_2D'
+        column.UNIT_TYPE = 'COLUMN'
+    column.SPATIAL_RESOLUTION_BULK = '2D'
+    column.GEOMETRY = 'CYLINDER'
     nComp = 1
     column.NCOMP = nComp
 
+    col_radius = 0.0035
     column.BED_LENGTH = 0.014
-    column.COL_RADIUS = 0.0035
-    column.CROSS_SECTION_AREA = np.pi * column.COL_RADIUS**2
+    column.CROSS_SECTION_AREA = np.pi * col_radius**2
 
     column.NPARTYPE = kwargs.get('npartype', 1)
     # column.PAR_TYPE_VOLFRAC_MULTIPLEX = 0
     column.COL_POROSITY = 0.37
     column.PAR_TYPE_VOLFRAC = kwargs.get('par_type_volfrac', 1.0)
 
-    column.VELOCITY = 3.45 / (100.0 * 60.0)  # 3.45 cm/min
+    column.FLOW_DIRECTION = 1
+    velocity = 3.45 / (100.0 * 60.0)  # 3.45 cm/min
     column.COL_DISPERSION_AXIAL = 5.75e-8
     column.COL_DISPERSION_RADIAL = kwargs.get('col_dispersion_radial', 5e-8)
     
@@ -268,14 +271,14 @@ def GRM2D_linBnd_benchmark1(
         elif parMethod == 0:
             column[groupName].discretization.SPATIAL_METHOD = 'FV'
             column[groupName].discretization.NCELLS = parNElem
-            column[groupName].discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
+            column[groupName].discretization.DISC_TYPE = 'EQUIDISTANT'
 
     if 'INIT_C' in kwargs:
 
         rad_coords = np.zeros(nRadPoints)
         ax_coords = np.zeros((axMethod+1)*axNElem)
         ax_delta = column.BED_LENGTH / axNElem
-        rad_delta = column.COL_RADIUS / radNElem
+        rad_delta = col_radius / radNElem
 
         if axMethod > 0:
             ax_nodes, _ = lgl_nodes_weights(axMethod)
@@ -297,7 +300,7 @@ def GRM2D_linBnd_benchmark1(
 
     if axMethod > 0:
         column.discretization.SPATIAL_METHOD = "DG"
-        if re.search("2D", column.UNIT_TYPE):
+        if column.get('SPATIAL_RESOLUTION_BULK', '1D') == '2D':
             column.discretization.AX_POLYDEG = axMethod
             column.discretization.AX_NELEM = axNElem
             column.discretization.RAD_POLYDEG = radMethod
@@ -381,17 +384,17 @@ def GRM2D_linBnd_benchmark1(
     model.solver.sections.SECTION_TIMES = [0.0, 10.0, 1500.0]
 
     # get connections matrix
-    if re.search("2D", column.UNIT_TYPE):
+    if column.get('SPATIAL_RESOLUTION_BULK', '1D') == '2D':
         connections, rad_coords = generate_connections_matrix(
             rad_method=radMethod, rad_cells=radNElem,
-            velocity=column.VELOCITY, porosity=column.COL_POROSITY, col_radius=column.COL_RADIUS,
+            velocity=velocity, porosity=column.COL_POROSITY, col_radius=col_radius,
             add_inlet_per_port=nInlets, add_outlet=int(kwargs.get('analytical_reference', 0))
         )
 
     else:
-        Q = np.pi * column.COL_RADIUS**2 * column.VELOCITY
+        Q = np.pi * col_radius**2 * velocity
         connections = [1, 0, -1, -1, Q]
-        rad_coords = [column.COL_RADIUS / 2.0]
+        rad_coords = [col_radius / 2.0]
 
     outletUnit = Dict()
     outletUnit.UNIT_TYPE = 'OUTLET'
@@ -420,7 +423,7 @@ def GRM2D_linBnd_benchmark1(
                         ] = copy.deepcopy(inletUnit)
 
             model.model['unit_' + str(rad + 1).zfill(
-                3)].sec_000.CONST_COEFF = [kwargs['rad_inlet_profile'](rad_coords[rad], column.COL_RADIUS)] * nComp
+                3)].sec_000.CONST_COEFF = [kwargs['rad_inlet_profile'](rad_coords[rad], col_radius)] * nComp
 
             model.model['unit_' + str(nRadPoints + 1 + rad).zfill(3)] = copy.deepcopy(outletUnit)
             model['return']['unit_' + str(nRadPoints + 1 + rad).zfill(3)] = model['return']['unit_000']
@@ -463,7 +466,7 @@ def GRM2D_linBnd_benchmark1(
             ax_coords = cadet_model.root.output.coordinates['unit_000'].axial_coordinates
             c = cadet_model.root.output.solution['unit_000'].solution_bulk
 
-            if re.search("2D", column.UNIT_TYPE):
+            if column.get('SPATIAL_RESOLUTION_BULK', '1D') == '2D':
                 for rad in range(nRadPoints):
                     plt.plot(ax_coords, c[zeitpunkt, :, rad, 0],
                              linestyle='dashed', label='c' + str(rad))

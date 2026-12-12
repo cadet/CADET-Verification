@@ -128,7 +128,7 @@ def baseline(n_particle_types, n_col=4, n_rad=RADIAL_ZONES, n_cells=None):
                 'SPATIAL_METHOD': 'FV',
                 'NCELLS': n_cells,
                 'FV_BOUNDARY_ORDER': 2,
-                'PAR_DISC_TYPE': 'EQUIDISTANT',
+                'DISC_TYPE': 'EQUIDISTANT',
             }}
 
     return {

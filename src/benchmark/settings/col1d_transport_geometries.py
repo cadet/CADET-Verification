@@ -55,41 +55,41 @@ AXIAL_DG = 'model/unit_001/discretization/NELEM'
 # its sine area profile is covered by no closed form, so it names a stored
 # CADET reference.
 TRANSPORT_SETTINGS = [
-    ('radialAdvDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', True, False, None,
+    ('radialAdvDPFR_1comp_benchmark1', 'CYLINDER_ANNULUS', True, False, None,
      None),
-    ('radialDispDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', False, True, None,
+    ('radialDispDPFR_1comp_benchmark1', 'CYLINDER_ANNULUS', False, True, None,
      None),
-    ('radialDPFR_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', True, True, None,
+    ('radialDPFR_1comp_benchmark1', 'CYLINDER_ANNULUS', True, True, None,
      None),
-    ('frustumAdvDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', True, False, None,
+    ('frustumAdvDPFR_1comp_benchmark1', 'CONICAL_FRUSTUM', True, False, None,
      None),
-    ('frustumDispDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', False, True, None,
+    ('frustumDispDPFR_1comp_benchmark1', 'CONICAL_FRUSTUM', False, True, None,
      None),
-    ('frustumDPFR_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', True, True, None,
+    ('frustumDPFR_1comp_benchmark1', 'CONICAL_FRUSTUM', True, True, None,
      None),
-    ('smoothlyVaryingAdvDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', True, False, [1, 2, 3, 4],
+    ('smoothlyVaryingAdvDPFR_1comp_benchmark1', 'USER_DEFINED', True, False, [1, 2, 3, 4],
      'smoothlyVaryingAdvDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
-    ('smoothlyVaryingDispDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', False, True, [1, 2, 3, 4],
+    ('smoothlyVaryingDispDPFR_1comp_benchmark1', 'USER_DEFINED', False, True, [1, 2, 3, 4],
      'smoothlyVaryingDispDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
-    ('smoothlyVaryingDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', True, True, [1, 2, 3, 4],
+    ('smoothlyVaryingDPFR_1comp_benchmark1', 'USER_DEFINED', True, True, [1, 2, 3, 4],
      'smoothlyVaryingDPFR_1comp_benchmark1_DG_P4Z8192.h5'),
 ]
 
 # A packing that varies along the flow path, once through GEOMETRY =
-# SMOOTHLY_VARYING and once on the analytic axial flow cylinder, where it is
+# USER_DEFINED and once on the analytic axial flow cylinder, where it is
 # passed as nodal values to COL_POROSITY. Both have to converge at the order.
 VARYING_POROSITY_SETTINGS = [
-    ('varyingPorositySmoothlyVaryingDPFR_1comp_benchmark1', 'SMOOTHLY_VARYING', [4],
+    ('varyingPorositySmoothlyVaryingDPFR_1comp_benchmark1', 'USER_DEFINED', [4],
      None),
-    ('varyingPorosityCylinderDPFR_1comp_benchmark1', 'AXIAL_FLOW_CYLINDER', [4],
+    ('varyingPorosityCylinderDPFR_1comp_benchmark1', 'CYLINDER', [4],
      None),
 ]
 
 # Linear binding LRMP settings: setting name, geometry, CADET reference. No
 # analytical solution exists with particles, so these have none to fall back on.
 LRMP_SETTINGS = [
-    ('radialLRMP_dynLin_1comp_benchmark1', 'RADIAL_FLOW_CYLINDER_SHELL', None),
-    ('frustumLRMP_dynLin_1comp_benchmark1', 'AXIAL_FLOW_FRUSTUM', None),
+    ('radialLRMP_dynLin_1comp_benchmark1', 'CYLINDER_ANNULUS', None),
+    ('frustumLRMP_dynLin_1comp_benchmark1', 'CONICAL_FRUSTUM', None),
 ]
 
 

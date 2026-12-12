@@ -94,8 +94,8 @@ def get_normalized_grid_faces(
     n_elem : int
         Number of FV cells.
     geometry : str
-        'AXIAL_FLOW_CYLINDER', 'RADIAL_FLOW_CYLINDER_SHELL' or
-        'AXIAL_FLOW_FRUSTUM'.
+        'CYLINDER', 'CYLINDER_ANNULUS' or
+        'CONICAL_FRUSTUM'.
     grid_type : str
         'equidistant': uniform cells in the transport coordinate.
         'equivolume': cells of equal geometric volume; reduces to
@@ -116,7 +116,7 @@ def get_normalized_grid_faces(
 
     xi = np.arange(n_elem + 1, dtype=float) / n_elem
 
-    if grid_type == 'equidistant' or geometry == 'AXIAL_FLOW_CYLINDER':
+    if grid_type == 'equidistant' or geometry == 'CYLINDER':
         return xi
 
     r_in = radial_inner_radius
@@ -131,7 +131,7 @@ def get_normalized_grid_faces(
         # Degenerate frustum = cylinder: equal volumes = equal widths.
         return xi
 
-    if geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+    if geometry == 'CYLINDER_ANNULUS':
         # Cell volume ~ rho^2 difference: rho_j = sqrt(rho_in^2 + xi_j*(rho_out^2 - rho_in^2))
         rho = np.sqrt(r_in**2 + xi * (r_out**2 - r_in**2))
         faces = (rho - r_in) / delta_r
@@ -168,13 +168,13 @@ def get_initial_cell_averages(
 
     Geometry conventions
     --------------------
-    AXIAL_FLOW_CYLINDER:
+    CYLINDER:
         A(xi) = const
 
-    RADIAL_FLOW_CYLINDER_SHELL:
+    CYLINDER_ANNULUS:
         A(xi) proportional to r(xi)
 
-    AXIAL_FLOW_FRUSTUM:
+    CONICAL_FRUSTUM:
         A(xi) proportional to r(xi)^2
 
     where
@@ -191,9 +191,9 @@ def get_initial_cell_averages(
         Number of FV cells.
     geometry : str
         One of:
-            'AXIAL_FLOW_CYLINDER',
-            'RADIAL_FLOW_CYLINDER_SHELL',
-            'AXIAL_FLOW_FRUSTUM'.
+            'CYLINDER',
+            'CYLINDER_ANNULUS',
+            'CONICAL_FRUSTUM'.
     radial_inner_radius : float, optional
         Inner radius for radial/frustum geometries.
     radial_outer_radius : float, optional
@@ -214,9 +214,9 @@ def get_initial_cell_averages(
     """
 
     if geometry not in (
-            'AXIAL_FLOW_CYLINDER',
-            'RADIAL_FLOW_CYLINDER_SHELL',
-            'AXIAL_FLOW_FRUSTUM'):
+            'CYLINDER',
+            'CYLINDER_ANNULUS',
+            'CONICAL_FRUSTUM'):
         raise ValueError(
             f"Unknown geometry: {geometry}"
         )
@@ -247,12 +247,12 @@ def get_initial_cell_averages(
     #     A ~ r^2
     # ------------------------------------------------------------------
 
-    if geometry == 'AXIAL_FLOW_CYLINDER':
+    if geometry == 'CYLINDER':
         geometry_power = 0
 
     elif geometry in (
-            'RADIAL_FLOW_CYLINDER_SHELL',
-            'AXIAL_FLOW_FRUSTUM'):
+            'CYLINDER_ANNULUS',
+            'CONICAL_FRUSTUM'):
 
         if radial_inner_radius is None:
             raise ValueError(
@@ -273,7 +273,7 @@ def get_initial_cell_averages(
 
         geometry_power = (
             1
-            if geometry == 'RADIAL_FLOW_CYLINDER_SHELL'
+            if geometry == 'CYLINDER_ANNULUS'
             else 2
         )
 
@@ -533,7 +533,7 @@ def get_grid_coordinates(spatial_method_bulk, n_elem):
 
 
 def get_cross_sectional_area_profile(**kwargs):
-    """Return the cross section area profile A(z/L) of the SMOOTHLY_VARYING geometry.
+    """Return the cross section area profile A(z/L) of the USER_DEFINED geometry.
 
     Defaults to the sine hump
 
@@ -565,7 +565,7 @@ def get_cross_sectional_area_profile(**kwargs):
     inlet_area = kwargs.get(
         'inlet_cross_section_area',
         get_column_geometry_configuration(
-            'AXIAL_FLOW_FRUSTUM')['cross_section_area_large_end']
+            'CONICAL_FRUSTUM')['cross_section_area_large_end']
     )
     amplitude = kwargs.get('area_amplitude', 0.5)
 
@@ -642,8 +642,8 @@ def get_model(
         Spatial refinement factor, the number of elements/cells is
         8 * refinement.
     column_geometry : string
-        'AXIAL_FLOW_CYLINDER', 'RADIAL_FLOW_CYLINDER_SHELL',
-        'AXIAL_FLOW_FRUSTUM' or 'SMOOTHLY_VARYING' (DG only, the area profile
+        'CYLINDER', 'CYLINDER_ANNULUS',
+        'CONICAL_FRUSTUM' or 'USER_DEFINED' (DG only, the area profile
         is set via get_cross_sectional_area_profile).
     advection : bool
         Switches advection on/off (off sets the flow rate to zero, i.e. pure
@@ -656,9 +656,10 @@ def get_model(
         write_solution_bulk (1), initial profile parameters
         (see get_initial_profile) and axRefinement, weno_order,
         USE_COLLOCATION_DG  as in setting_Col1D_lin_1comp_benchmark1.
-        varying_porosity (False) prescribes COL_POROSITY at the DG nodes from
-        get_porosity_profile instead of using the constant porosity, for any
-        column_geometry.
+        varying_porosity (False) carries the packing of get_porosity_profile in
+        the cross section area prescribed at the DG nodes, for any
+        column_geometry. A column without particles has a porosity of one, so a
+        packing that varies along the flow path belongs into that area.
 
     Returns
     -------
@@ -666,15 +667,20 @@ def get_model(
         CADET configuration.
     """
 
-    column_geometry = kwargs.get('column_geometry', 'AXIAL_FLOW_CYLINDER')
+    column_geometry = kwargs.get('column_geometry', 'CYLINDER')
     advection = kwargs.get('advection', True)
     dispersion = kwargs.get('dispersion', True)
     grid_type = kwargs.get('grid_type', 'equidistant')
 
     axNElem = int(8 * kwargs.get('axRefinement', refinement))
 
+    # The column holds no particles, so its porosity is one, and the flow rate carries what
+    # the porosity used to. This keeps the interstitial velocity Q / (eps A) of the setting,
+    # whose cross section areas are built around a packing of packing_porosity.
+    #
     # residence time L / v = 0.014 / 0.000575 ~ 24.3s for the default t_end
-    flow_rate = 6.e-05 if advection else 0.0
+    packing_porosity = kwargs.get('porosity', 0.37)
+    flow_rate = 6.e-05 / packing_porosity if advection else 0.0
     col_dispersion = kwargs.get('col_dispersion', 5.75e-08) if dispersion else 0.0
     if not (advection or dispersion):
         raise ValueError(
@@ -698,14 +704,14 @@ def get_model(
 
     #%% Column unit
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_1D'
+    column.UNIT_TYPE = 'COLUMN'
     column.update(get_column_geometry_configuration(column_geometry))
-    column.forward_flow = 1
+    column.flow_direction = 1
 
     column.ncomp = 1
     column.col_dispersion = col_dispersion
-    column.col_porosity = kwargs.get('porosity', 0.37)
-    column.total_porosity = kwargs.get('porosity', 0.37)
+    column.col_porosity = 1.0
+    column.total_porosity = 1.0
 
     # pure bulk transport, no particles
     column.npartype = 0
@@ -720,7 +726,7 @@ def get_model(
         # collocation DG is only implemented for the axial cylinder; the other
         # geometries use the (exact integration) variable cross section DG
         column.discretization.USE_COLLOCATION_DG = kwargs.get(
-            'USE_COLLOCATION_DG', 1 if column_geometry == 'AXIAL_FLOW_CYLINDER' else 0)
+            'USE_COLLOCATION_DG', 1 if column_geometry == 'CYLINDER' else 0)
         column.discretization.POLYDEG = spatial_method_bulk
         column.discretization.NELEM = axNElem
     elif spatial_method_bulk == 0:
@@ -737,46 +743,46 @@ def get_model(
     if spatial_method_bulk >= 0:
         column.discretization.USE_ANALYTIC_JACOBIAN = 1
 
-    # The smoothly varying cross section area is prescribed at every DG node, so it
-    # depends on the discretization and is set here rather than in
-    # get_column_geometry_configuration.
-    if column_geometry == 'SMOOTHLY_VARYING':
+    # The prescribed cross section area is given at every DG node, so it depends on the
+    # discretization and is set here rather than in get_column_geometry_configuration.
+    #
+    # A packing that varies along the flow path is carried by that same area: the transport
+    # operator weights with the flow through area eps(x) A(x), and a column without particles
+    # has a porosity of one, so the packing belongs into the area. The profile enters as a
+    # shape factor around 1, the constant part of the packing being in the flow rate above.
+    varying_porosity = kwargs.get('varying_porosity', False)
+
+    if column_geometry == 'USER_DEFINED' or varying_porosity:
         if spatial_method_bulk == 0:
             raise ValueError(
-                "The SMOOTHLY_VARYING geometry is only available for the DG "
-                "spatial method (spatial_method_bulk > 0)."
-            )
-        area_profile = get_cross_sectional_area_profile(**kwargs)
-        grid = get_grid_coordinates(spatial_method_bulk, axNElem)
-        column.cross_sectional_area_at_nodes = np.asarray(
-            area_profile(grid), dtype=float
-        ).tolist()
-
-    # An axially varying COL_POROSITY is prescribed at every DG node in the same
-    # ordering, and is likewise rebuilt for every refinement level. It is independent
-    # of the geometry: the transport operator multiplies the profile with its own
-    # geometric cross section area, so a packing that varies along the flow path can
-    # be carried by the prescribed cross section and by an analytic geometry alike.
-    if kwargs.get('varying_porosity', False):
-        if spatial_method_bulk == 0:
-            raise ValueError(
-                "An axially varying COL_POROSITY is only available for the DG "
-                "spatial method (spatial_method_bulk > 0)."
+                "A prescribed cross section area, and therefore an axially varying "
+                "packing, is only available for the DG spatial method "
+                "(spatial_method_bulk > 0)."
             )
 
-        # The collocation operator bakes a constant coefficient into its operators
-        # and has no place to put a profile, so a varying porosity has to be routed
-        # to the variable coefficient operator even for the axial flow cylinder,
-        # which is the geometry the collocation operator is the default for.
-        # CADET-Core rejects the combination rather than ignoring the profile.
-        column.discretization.USE_COLLOCATION_DG = kwargs.get(
-            'USE_COLLOCATION_DG', 0)
-
-        porosity_profile = get_porosity_profile(**kwargs)
         grid = get_grid_coordinates(spatial_method_bulk, axNElem)
-        column.col_porosity = np.asarray(
-            porosity_profile(grid), dtype=float
-        ).tolist()
+
+        if column_geometry == 'USER_DEFINED':
+            area = np.asarray(
+                get_cross_sectional_area_profile(**kwargs)(grid), dtype=float)
+        else:
+            area = np.full(np.shape(grid), float(column.cross_section_area))
+
+        if varying_porosity:
+            area = area * (
+                np.asarray(get_porosity_profile(**kwargs)(grid), dtype=float)
+                / packing_porosity
+            )
+
+            # The geometry is the one the area states, whatever analytic shape the
+            # packing is carried by; the collocation operator bakes a constant
+            # coefficient into its operators and has no place to put a profile.
+            column.geometry = 'USER_DEFINED'
+            column.pop('cross_section_area', None)
+            column.discretization.USE_COLLOCATION_DG = kwargs.get(
+                'USE_COLLOCATION_DG', 0)
+
+        column.cross_sectional_area_at_nodes = area.tolist()
 
     # Initial condition.
     #
@@ -788,22 +794,22 @@ def get_model(
 
         radial_inner_radius = None
         radial_outer_radius = None
-        if column_geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+        if column_geometry == 'CYLINDER_ANNULUS':
             # r(xi=0) = inner radius, r(xi=1) = outer radius, derived from the mandatory
             # cross_section_area_outer/cylinder_height/bed_length (cross_section_area_inner is only
             # an optional double-check field and may not be present).
             radial_outer_radius = column.cross_section_area_outer / (2.0 * np.pi * column.cylinder_height)
             radial_inner_radius = radial_outer_radius - column.bed_length
-        elif column_geometry == 'AXIAL_FLOW_FRUSTUM':
+        elif column_geometry == 'CONICAL_FRUSTUM':
             # r(xi=0) = large-end radius, r(xi=1) = small-end radius (CADET-Core places the large end
             # at the start of the bed and the small end at x = bed_length).
             radial_inner_radius = np.sqrt(column.cross_section_area_large_end / np.pi)
             radial_outer_radius = np.sqrt(column.cross_section_area_small_end / np.pi)
 
         # Normalized cell faces; non-equidistant (equivolume) grids are passed
-        # to CADET-Core via GRID_FACES in physical coordinates (radius for the
-        # radial shell, axial position for the frustum) and used consistently
-        # for the initial geometry-weighted cell averages below.
+        # to CADET-Core via GRID_FACES, which takes them in the normalized
+        # interval [0, 1], and used consistently for the initial
+        # geometry-weighted cell averages below.
         xi_faces = get_normalized_grid_faces(
             axNElem,
             geometry=column_geometry,
@@ -813,18 +819,11 @@ def get_model(
         )
 
         if np.max(np.abs(np.diff(xi_faces) - 1.0 / axNElem)) > 1e-15:
-            if column_geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
-                phys_faces = (
-                    radial_inner_radius
-                    + (radial_outer_radius - radial_inner_radius) * xi_faces
-                )
-                phys_faces[0] = radial_inner_radius
-                phys_faces[-1] = radial_outer_radius
-            else:
-                phys_faces = column.bed_length * xi_faces
-                phys_faces[0] = 0.0
-                phys_faces[-1] = column.bed_length
-            column.discretization.GRID_FACES = phys_faces.tolist()
+            faces = np.asarray(xi_faces, dtype=float).copy()
+            faces[0] = 0.0
+            faces[-1] = 1.0
+            column.discretization.DISC_TYPE = 'USER_DEFINED'
+            column.discretization.GRID_FACES = faces.tolist()
 
         column.INIT_STATE = get_initial_cell_averages(
             axNElem,

@@ -22,7 +22,7 @@ def get_column_geometry_configuration(
 
     A = np.pi * axial_inlet_radius**2
 
-    if geometry == "AXIAL_FLOW_CYLINDER":
+    if geometry == "CYLINDER":
 
         return {
             'geometry': geometry,
@@ -31,7 +31,7 @@ def get_column_geometry_configuration(
             "bed_length": bed_length,
         }
 
-    elif geometry == "AXIAL_FLOW_FRUSTUM":
+    elif geometry == "CONICAL_FRUSTUM":
 
         return {
             'geometry': geometry,
@@ -41,7 +41,7 @@ def get_column_geometry_configuration(
             "bed_length": bed_length,
         }
 
-    elif geometry == "RADIAL_FLOW_CYLINDER_SHELL":
+    elif geometry == "CYLINDER_ANNULUS":
 
         r_inner = 0.05
         r_outer = r_inner + bed_length
@@ -62,7 +62,7 @@ def get_column_geometry_configuration(
 
 
 def get_model(
-        column_geometry='AXIAL_FLOW_CYLINDER',
+        column_geometry='CYLINDER',
         **kwargs
         ):
     """The physical setting, without a spatial discretization.
@@ -80,11 +80,11 @@ def get_model(
 
     #%% Column unit
     column = Dict()
-    if column_geometry not in ['AXIAL_FLOW_CYLINDER', 'RADIAL_FLOW_CYLINDER_SHELL', 'AXIAL_FLOW_FRUSTUM']:
+    if column_geometry not in ['CYLINDER', 'CYLINDER_ANNULUS', 'CONICAL_FRUSTUM']:
         raise ValueError(f"Unknown column geometry: {column_geometry}")
-    column.unit_type = "COLUMN_MODEL_1D"
+    column.unit_type = "COLUMN"
     column.update(get_column_geometry_configuration(column_geometry))
-    column.forward_flow = 1
+    column.flow_direction = 1
     
     column.ncomp = 2
     column.npartype = 1

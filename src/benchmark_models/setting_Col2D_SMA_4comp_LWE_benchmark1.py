@@ -23,9 +23,12 @@ def get_model(
     
     # Column unit
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_2D'
+    column.UNIT_TYPE = 'COLUMN'
+    column.spatial_resolution_bulk = '2D'
+    column.geometry = 'CYLINDER'
     column.bed_length = 0.014
-    column.col_radius = 0.01
+    col_radius = 0.01
+    column.cross_section_area = np.pi * col_radius**2
     
     # Build a radially resolved porosity profile to mimic wall effects in packed columns.
     # The porosity is assumed lower in the bulk (core) and increases smoothly toward the wall,
@@ -33,9 +36,9 @@ def get_model(
     # between core and wall porosity over a characteristic decay length on the order of a few
     # particle diameters. This provides a physically plausible profile while remaining simple
     # and well-suited for visualizing radial gradients in the simulation.
-    deltaR = column.col_radius / radNElem
+    deltaR = col_radius / radNElem
     par_radius = 4.5e-05
-    R = column.col_radius
+    R = col_radius
     eps_inner = kwargs.get('eps_inner', 0.37)
     eps_wall = kwargs.get('eps_wall', 0.37)
     dp = 2 * par_radius
@@ -43,23 +46,27 @@ def get_model(
     
     eps_r = []
     
-    # rad_coords, _ = helper.get_radCoords_and_crossSectionAreas(polyDeg, radNElem, column.col_radius)
+    # rad_coords, _ = helper.get_radCoords_and_crossSectionAreas(polyDeg, radNElem, col_radius)
     for r in range(radNElem):
         eps = eps_inner + (eps_wall - eps_inner) * np.exp(-(R - deltaR * (1.0 + r)) / lam) # 1.0 + r to get the porosity at the right edge of the element
         eps_r.append(eps)
     
-    column.col_porosity = eps_r
-    
+    # A column without particles has nothing for the bulk liquid to flow around, so its
+    # porosity is one; the radial profile is a property of the packing and needs one.
+    without_particles = particle_type is None
+    column.col_porosity = [1.0] * radNElem if without_particles else eps_r
+
     print("Interstitial velocity per radial zone: ", np.array(eps_r) / 0.37 * 0.000575)
-    print("Porosity per radial zone: ", np.array(eps_r))
-    
-    column.npartype = 0 if particle_type is None else 1
+    print("Porosity per radial zone: ", np.array(column.col_porosity))
+
+    column.npartype = 0 if without_particles else 1
     
     column.ncomp = 4
     column.init_c = [50.0, 0.0, 0.0, 0.0]
     column.col_dispersion_axial = 5.75e-08
     column.col_dispersion_radial = kwargs.get('col_dispersion_radial', 5e-08)
-    column.velocity = 0.000575
+    column.flow_direction = 1
+    velocity = 0.000575
 
     # Spatial discretization of interstitial / bulk volume
     column.discretization.spatial_method = 'DG'
@@ -98,7 +105,7 @@ def get_model(
                 }
         
         # Spatial discretization of particle volume
-        column.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
+        column.particle_type_000.discretization.DISC_TYPE = 'EQUIDISTANT'
         column.particle_type_000.discretization.PAR_POLYDEG = kwargs.get('parP', polyDeg)
         column.particle_type_000.discretization.PAR_NELEM = parNElem
     
@@ -109,7 +116,7 @@ def get_model(
     model.input.model.connections.nswitches = 1
     connections, rad_coords = helper.generate_connections_matrix(
             rad_method=polyDeg, rad_cells=radNElem,
-            velocity=column.velocity, porosity=column.col_porosity[0], col_radius=column.col_radius,
+            velocity=velocity, porosity=column.col_porosity[0], col_radius=col_radius,
             add_inlet_per_port=nRadZones, add_outlet=True
         )
     

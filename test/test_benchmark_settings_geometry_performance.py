@@ -34,19 +34,19 @@ SWEEPS = [
 # so a changed name is a sweep that silently stops finding its reference and
 # falls back to self-convergence.
 REFERENCE_NAMES = [
-    ('langmuir', 'RADIAL_FLOW_CYLINDER_SHELL',
+    ('langmuir', 'CYLINDER_ANNULUS',
      'radial_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
-    ('langmuir', 'AXIAL_FLOW_FRUSTUM',
+    ('langmuir', 'CONICAL_FRUSTUM',
      'frustum_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
-    ('langmuir', 'AXIAL_FLOW_CYLINDER',
+    ('langmuir', 'CYLINDER',
      'axial_LRM_langmuir_2comp_benchmark1_DG_P5Z2048.h5'),
-    ('sma_lrmp', 'RADIAL_FLOW_CYLINDER_SHELL',
+    ('sma_lrmp', 'CYLINDER_ANNULUS',
      'radial_LRMP_reqSMA_4comp_benchmark1_DG_P5Z256.h5'),
-    ('sma_lrmp', 'AXIAL_FLOW_FRUSTUM',
+    ('sma_lrmp', 'CONICAL_FRUSTUM',
      'frustum_LRMP_reqSMA_4comp_benchmark1_DG_P5Z256.h5'),
-    ('sma_grm', 'RADIAL_FLOW_CYLINDER_SHELL',
+    ('sma_grm', 'CYLINDER_ANNULUS',
      'radial_GRM_reqSMA_4comp_benchmark1_cDG_P5Z64_DGexInt_parP5parZ16.h5'),
-    ('sma_grm', 'AXIAL_FLOW_FRUSTUM',
+    ('sma_grm', 'CONICAL_FRUSTUM',
      'frustum_GRM_reqSMA_4comp_benchmark1_cDG_P5Z64_DGexInt_parP5parZ16.h5'),
 ]
 
@@ -67,8 +67,8 @@ def test_a_reference_keeps_the_file_name_it_is_stored_under(
 
 
 @pytest.mark.parametrize('setting, geometry', [
-    ('langmuir', 'AXIAL_FLOW_FRUSTUM'),
-    ('sma_lrmp', 'RADIAL_FLOW_CYLINDER_SHELL'),
+    ('langmuir', 'CONICAL_FRUSTUM'),
+    ('sma_lrmp', 'CYLINDER_ANNULUS'),
 ])
 def test_a_reference_is_left_out_without_a_data_directory(setting, geometry):
 
@@ -78,7 +78,7 @@ def test_a_reference_is_left_out_without_a_data_directory(setting, geometry):
 def test_an_unknown_setting_or_geometry_is_refused():
 
     with pytest.raises(ValueError):
-        gp.geometry_reference('sma_lrm', 'AXIAL_FLOW_FRUSTUM')
+        gp.geometry_reference('sma_lrm', 'CONICAL_FRUSTUM')
 
     with pytest.raises(ValueError):
         gp.geometry_reference('sma_lrmp', 'AXIAL_FLOW_CONE')

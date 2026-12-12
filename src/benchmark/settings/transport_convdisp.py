@@ -58,7 +58,7 @@ TWO_DIMENSIONAL_SOLVER = {
 }
 
 TWO_DIMENSIONAL_PARTICLE = {
-    'SPATIAL_METHOD': 'FV', 'NCELLS': 1, 'PAR_DISC_TYPE': ['EQUIDISTANT'],
+    'SPATIAL_METHOD': 'FV', 'NCELLS': 1, 'DISC_TYPE': ['EQUIDISTANT'],
 }
 
 
@@ -107,8 +107,15 @@ def refine_bulk(bulk):
 
 # Method label, the bulk discretization it starts from, the grid its faces are
 # put on, the time integration it runs with, and the number of levels.
-def methods(n_col, n_levels, grid, n_elem=2, dg_levels=None, with_weno2=True,
-            with_koren_non_equidistant=False, with_galerkin=False):
+def methods(n_col, n_levels, grid=None, n_elem=2, dg_levels=None,
+            with_weno2=True, with_koren_non_equidistant=False,
+            with_galerkin=False, with_non_equidistant=True):
+    """The methods one study is run with.
+
+    with_non_equidistant says whether the bulk can be discretized on a user
+    defined grid at all. The axial direction of a two dimensional column
+    cannot, so that study runs the equidistant methods only.
+    """
 
     entries = []
 
@@ -118,11 +125,14 @@ def methods(n_col, n_levels, grid, n_elem=2, dg_levels=None, with_weno2=True,
 
     entries.append(('WENO3', weno(3, n_col), None, TIME_INTEGRATOR_FV,
                     n_levels))
-    entries.append(('WENO3nonEq', weno(3, n_col), grid, TIME_INTEGRATOR_FV,
-                    n_levels))
+
+    if with_non_equidistant:
+        entries.append(('WENO3nonEq', weno(3, n_col), grid, TIME_INTEGRATOR_FV,
+                        n_levels))
+
     entries.append(('KOREN', koren(n_col), None, TIME_INTEGRATOR_FV, n_levels))
 
-    if with_koren_non_equidistant:
+    if with_koren_non_equidistant and with_non_equidistant:
         entries.append(('KORENnonEq', koren(n_col), grid, TIME_INTEGRATOR_FV,
                         n_levels))
 
@@ -205,12 +215,10 @@ TWO_DIMENSIONAL = register_study(
     entries=[(label, bulk, grid, TIME_INTEGRATOR_2D, 7)
              for label, bulk, grid, _, _ in methods(
                  n_col=8, n_levels=7, with_weno2=False,
-                 with_koren_non_equidistant=True,
-                 grid=transport_grids.grid_sinusoidal_perturbation)],
+                 with_non_equidistant=False)],
     reference=None,
     transport_model='COL2D',
     solver=TWO_DIMENSIONAL_SOLVER,
-    grid_key='AXIAL_GRID_FACES',
     # The 2D column carries a particle type that is not resolved in space and
     # is therefore not refined, but still states how it is discretized.
     particle=TWO_DIMENSIONAL_PARTICLE,
@@ -261,10 +269,10 @@ def mixed_particle(method, n_cells):
 
     if method == 'FV':
         return {'SPATIAL_METHOD': 'FV', 'NCELLS': n_cells,
-                'FV_BOUNDARY_ORDER': 2, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+                'FV_BOUNDARY_ORDER': 2, 'DISC_TYPE': 'EQUIDISTANT'}
 
     return {'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': MIXED_POLYDEG,
-            'PAR_NELEM': n_cells, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+            'PAR_NELEM': n_cells, 'DISC_TYPE': 'EQUIDISTANT'}
 
 
 def mixed_refine(bulk_method, particle_method):

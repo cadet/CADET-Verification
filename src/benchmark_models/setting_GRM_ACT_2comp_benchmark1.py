@@ -53,10 +53,10 @@ def get_model(use_ion_conc: bool, cadet_path, output_path, run_simulation, plot_
     model.root.input.model.unit_000.ncomp = 2
     model.root.input.model.unit_000.inlet_type = 'PIECEWISE_CUBIC_POLY'
     
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
     model.root.input.model.unit_001.ncomp = 2
-    model.root.input.model.unit_001.forward_flow = 1
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
         
     ## Column
     model.root.input.model.unit_001.bed_length = column_length              # m              
@@ -112,7 +112,7 @@ def get_model(use_ion_conc: bool, cadet_path, output_path, run_simulation, plot_
     
     ### discretization
     model.root.input.model.unit_001.particle_type_000.discretization.SPATIAL_METHOD = "FV"
-    model.root.input.model.unit_001.particle_type_000.discretization.par_disc_type = 'EQUIDISTANT'    
+    model.root.input.model.unit_001.particle_type_000.discretization.disc_type = 'EQUIDISTANT'    
     model.root.input.model.unit_001.particle_type_000.discretization.NCELLS = 12
     
     

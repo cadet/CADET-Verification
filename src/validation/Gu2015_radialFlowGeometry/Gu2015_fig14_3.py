@@ -136,8 +136,8 @@ def get_model(ncol=120, par_ncells=4, n_points=400, spatial_method='FV',
 
     # --- Column ---
     col = Dict()
-    col.unit_type = 'COLUMN_MODEL_1D'
-    col.geometry = 'RADIAL_FLOW_CYLINDER_SHELL'
+    col.unit_type = 'COLUMN'
+    col.geometry = 'CYLINDER_ANNULUS'
     col.ncomp = 2
     col.npartype = 1
     col.par_type_volfrac = 1
@@ -153,7 +153,7 @@ def get_model(ncol=120, par_ncells=4, n_points=400, spatial_method='FV',
         col.col_dispersion = [PAPER[1]['Db_V1'], PAPER[2]['Db_V1']]
     # Gu (2015) uses inward flow, i.e. from the outer to the inner radius, which is
     # the default direction of CADET's radial flow geometry.
-    col.forward_flow = [1]
+    col.flow_direction = [1]
     col.init_c = [0.0, 0.0]
 
     col.discretization.USE_ANALYTIC_JACOBIAN = 1
@@ -207,12 +207,12 @@ def get_model(ncol=120, par_ncells=4, n_points=400, spatial_method='FV',
 
     if spatial_method == 'FV':
         col.particle_type_000.discretization.SPATIAL_METHOD = 'FV'
-        col.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
+        col.particle_type_000.discretization.DISC_TYPE = 'EQUIDISTANT'
         col.particle_type_000.discretization.NCELLS = par_ncells
         col.particle_type_000.discretization.FV_BOUNDARY_ORDER = 2
     elif spatial_method == 'DG':
         col.particle_type_000.discretization.SPATIAL_METHOD = 'DG'
-        col.particle_type_000.discretization.PAR_DISC_TYPE = 'EQUIDISTANT'
+        col.particle_type_000.discretization.DISC_TYPE = 'EQUIDISTANT'
         col.particle_type_000.discretization.PAR_NELEM = par_ncells
         col.particle_type_000.discretization.PAR_POLYDEG = dg_polydeg
 

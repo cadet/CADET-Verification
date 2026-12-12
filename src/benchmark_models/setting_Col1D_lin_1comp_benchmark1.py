@@ -22,14 +22,14 @@ def get_column_geometry_configuration(geometry: str):
 
     axial_flow_cross_section_area = 6.e-05 / 0.000575 / 0.37
 
-    if geometry == 'AXIAL_FLOW_CYLINDER':
+    if geometry == 'CYLINDER':
         return {
             'geometry': geometry,
             # A = Q / (velocity * col_porosity)
             'cross_section_area': axial_flow_cross_section_area,
             'bed_length': 0.014,
         }
-    elif geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+    elif geometry == 'CYLINDER_ANNULUS':
         cylinder_height = 0.25
         # The inlet (outer) cross section area is the cylinder surface
         # A_outer = 2 pi r_outer h, i.e. r_outer = A_outer / (2 pi h).
@@ -45,14 +45,14 @@ def get_column_geometry_configuration(geometry: str):
             'cross_section_area_inner': 2.0 * np.pi * radius_inner * cylinder_height,
             'bed_length': 0.014,
         }
-    elif geometry == 'AXIAL_FLOW_FRUSTUM':
+    elif geometry == 'CONICAL_FRUSTUM':
         return {
             'geometry': geometry,
             'cross_section_area_large_end': axial_flow_cross_section_area,
             'cross_section_area_small_end': axial_flow_cross_section_area * 0.75,
             'bed_length': 0.014,
         }
-    elif geometry == 'SMOOTHLY_VARYING':
+    elif geometry == 'USER_DEFINED':
         # The cross section area is prescribed at every DG node and thus depends on
         # the spatial discretization, so CROSS_SECTIONAL_AREA_AT_NODES has to be added
         # by the caller, see setting_Col1D_pureTransport_1comp_benchmark1.get_model.
@@ -66,7 +66,7 @@ def get_column_geometry_configuration(geometry: str):
 
 def get_model(
         particle_type='GENERAL_RATE_PARTICLE',
-        column_geometry='AXIAL_FLOW_CYLINDER',
+        column_geometry='CYLINDER',
         write_solver_settings=True,
         **kwargs):
     """The physical setting, without a spatial discretization.
@@ -91,11 +91,11 @@ def get_model(
     
     #%% Column unit
     column = Dict()
-    if column_geometry not in ['AXIAL_FLOW_CYLINDER', 'RADIAL_FLOW_CYLINDER_SHELL', 'AXIAL_FLOW_FRUSTUM']:
+    if column_geometry not in ['CYLINDER', 'CYLINDER_ANNULUS', 'CONICAL_FRUSTUM']:
         raise ValueError(f"Unknown column geometry: {column_geometry}")
-    column.unit_type = "COLUMN_MODEL_1D"
+    column.unit_type = "COLUMN"
     column.update(get_column_geometry_configuration(column_geometry))
-    column.forward_flow = 1
+    column.flow_direction = 1
     
     column.ncomp = 1
     column.col_dispersion = 5.75e-08

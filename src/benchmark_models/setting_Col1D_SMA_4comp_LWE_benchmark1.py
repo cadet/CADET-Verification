@@ -33,7 +33,7 @@ def get_column_geometry_configuration(geometry: str):
     # flow rate Q = velocity / (cross_section * col_porosity)
     axial_flow_cross_section_area = np.pi * 0.0035 * 0.0035
 
-    if geometry == 'AXIAL_FLOW_CYLINDER':
+    if geometry == 'CYLINDER':
         return {
             'geometry': geometry,
             # A = v * \pi * r^2 * \varepsilon
@@ -41,7 +41,7 @@ def get_column_geometry_configuration(geometry: str):
             'inlet_cross_section_area': axial_flow_cross_section_area,
             'bed_length': 0.014,
         }
-    elif geometry == 'RADIAL_FLOW_CYLINDER_SHELL':
+    elif geometry == 'CYLINDER_ANNULUS':
         cylinder_height = 0.00025
         col_radius_outer = axial_flow_cross_section_area / 2.0 / np.pi / cylinder_height
         col_radius_inner = col_radius_outer - 0.014
@@ -55,7 +55,7 @@ def get_column_geometry_configuration(geometry: str):
             'cross_section_area_inner': 2.0 * np.pi * col_radius_inner * cylinder_height,
             'bed_length': 0.014,
         }
-    elif geometry == 'AXIAL_FLOW_FRUSTUM':
+    elif geometry == 'CONICAL_FRUSTUM':
         return {
             'geometry': geometry,
             'inlet_cross_section_area': axial_flow_cross_section_area,
@@ -69,7 +69,7 @@ def get_column_geometry_configuration(geometry: str):
 
 def get_model(
         particle_type='GENERAL_RATE_PARTICLE',
-        column_geometry='AXIAL_FLOW_CYLINDER',
+        column_geometry='CYLINDER',
         **kwargs):
     """The physical setting, without a spatial discretization.
 
@@ -83,12 +83,18 @@ def get_model(
     
     # Column unit
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_1D'
+    column.UNIT_TYPE = 'COLUMN'
     column.update(get_column_geometry_configuration(column_geometry))
-    column.forward_flow = 1
-    column.col_porosity = 0.37
+    column.flow_direction = 1
+
+    # A column without particles has nothing for the bulk liquid to flow around, so its
+    # porosity is one, and the flow rate below carries what the porosity used to.
+    without_particles = particle_type is None
+    bulk_porosity = 1.0 if without_particles else 0.37
+
+    column.col_porosity = bulk_porosity
     column.total_porosity = 0.8425
-    column.npartype = 0 if particle_type is None else 1
+    column.npartype = 0 if without_particles else 1
     
     column.ncomp = 4
     column.init_c = [50.0, 0.0, 0.0, 0.0]
@@ -124,7 +130,7 @@ def get_model(
     model.input.model.unit_000 = column
 
     # Flow sheet
-    flowRate = 0.000575 * column.inlet_cross_section_area * 0.37
+    flowRate = 0.000575 * column.inlet_cross_section_area * bulk_porosity
     model.input.model.connections.connections_include_ports = 1
     model.input.model.connections.nswitches = 1
     model.input.model.connections.switch_000.connections = [

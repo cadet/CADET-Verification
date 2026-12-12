@@ -132,8 +132,8 @@
         ],
         "NCHANNEL": 2,
         "NCOMP": 1,
-        "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
-        "VELOCITY": 1,
+        "UNIT_TYPE": "MULTICHANNEL",
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "NBOUND": [
             1
