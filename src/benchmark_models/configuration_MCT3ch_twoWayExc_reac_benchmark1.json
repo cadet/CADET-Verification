@@ -692,7 +692,8 @@
               -1.0
           ]
       },
-      "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+      "UNIT_TYPE": "MULTICHANNEL",
+      "FLOW_DIRECTION": 1,
       "discretization": {
         "MAX_RESTARTS": 10,
         "NCOL": 256,

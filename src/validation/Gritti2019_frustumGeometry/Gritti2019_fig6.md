@@ -43,14 +43,14 @@ pore diffusivity, and needs none.
 
 The matching CADET model is therefore the lumped rate model without pores: one
 axial dispersion coefficient and local equilibrium. It is set up as
-`COLUMN_MODEL_1D` with `NPARTYPE=1`, `HAS_FILM_DIFFUSION=0` and
+`UNIT_TYPE='COLUMN'` with `NPARTYPE=1`, `HAS_FILM_DIFFUSION=0` and
 `ADSORPTION_MODEL=LINEAR` with `IS_KINETIC=0`, the linear isotherm standing for
 the paper's constant retention factor. The geometries map directly:
 
-    Cylinder    ->  GEOMETRY='AXIAL_FLOW_CYLINDER'
-    Both cones  ->  GEOMETRY='AXIAL_FLOW_FRUSTUM', same
+    Cylinder    ->  GEOMETRY='CYLINDER'
+    Both cones  ->  GEOMETRY='CONICAL_FRUSTUM', same
                     CROSS_SECTION_AREA_SMALL_END / _LARGE_END for both, since
-                    it is the same tube; only FORWARD_FLOW differs
+                    it is the same tube; only FLOW_DIRECTION differs
 
 Fig. 5 (p. 42) gives the local plate height along the 2.1/4.2 mm i.d. conical
 column, the geometry used here for rho_s = 0.5. The paper obtains it by

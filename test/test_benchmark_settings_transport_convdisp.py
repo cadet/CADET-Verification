@@ -91,11 +91,13 @@ def test_a_non_equidistant_benchmark_writes_the_faces_of_its_grid():
 
         if 'nonEq' in name:
             assert len(discretization['GRID_FACES']) == 9
+            assert discretization['DISC_TYPE'] == 'USER_DEFINED'
         else:
             assert 'GRID_FACES' not in discretization
 
 
-def test_the_two_dimensional_study_writes_axial_faces():
+def test_the_two_dimensional_study_puts_its_faces_on_the_axial_grid():
+    """A 2D column takes its axial faces under the direction they belong to."""
 
     for name in tc.TWO_DIMENSIONAL:
         benchmark = registry.get(name)
@@ -104,9 +106,14 @@ def test_the_two_dimensional_study_writes_axial_faces():
             **benchmark.model_kwargs)['input']['model']['unit_001'][
                 'discretization']
 
-        assert discretization['NRAD'] == 2
+        assert discretization['RADIAL_NCOL'] == 2
         assert ('AXIAL_GRID_FACES' in discretization) == ('nonEq' in name)
         assert 'GRID_FACES' not in discretization
+
+        if 'nonEq' in name:
+            assert discretization['AXIAL_DISC_TYPE'] == 'USER_DEFINED'
+            assert len(discretization['AXIAL_GRID_FACES']) == \
+                discretization['AXIAL_NCOL'] + 1
 
 
 def test_the_radial_direction_of_the_two_dimensional_study_stays_coarse():
@@ -134,7 +141,7 @@ def test_the_mixed_study_sweeps_every_pair_of_operators():
 
 def test_the_grid_of_a_shell_is_equivolume():
 
-    unit = {'geometry': 'RADIAL_FLOW_CYLINDER_SHELL',
+    unit = {'geometry': 'CYLINDER_ANNULUS',
             'cross_section_area_outer': 2.0 * np.pi * 3.0,
             'cylinder_height': 1.0,
             'bed_length': 2.0}
@@ -142,16 +149,19 @@ def test_the_grid_of_a_shell_is_equivolume():
     faces = transport_grids.grid_faces(
         unit, transport_grids.grid_radial_equivolume, 4)
 
-    assert faces[0] == pytest.approx(1.0)
-    assert faces[-1] == pytest.approx(3.0)
-    assert np.diff(faces**2) == pytest.approx([2.0] * 4)
+    # The faces are normalized, the shell itself runs from r = 1 to r = 3.
+    radii = 1.0 + 2.0 * faces
+
+    assert faces[0] == pytest.approx(0.0)
+    assert faces[-1] == pytest.approx(1.0)
+    assert np.diff(radii**2) == pytest.approx([2.0] * 4)
 
 
 def test_a_grid_needs_a_geometry_it_knows():
 
     with pytest.raises(Exception, match='Uknown unit geometry'):
         transport_grids.grid_faces(
-            {'unit_type': 'CSTR'}, transport_grids.grid_equidistant, 4)
+            {'unit_type': 'STIRRED_TANK'}, transport_grids.grid_equidistant, 4)
 
 
 def test_the_cell_count_comes_from_the_operator():

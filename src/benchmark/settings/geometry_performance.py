@@ -37,8 +37,8 @@ from src.benchmark_models import setting_Col1D_SMA_4comp_LWE_benchmark1
 from src.benchmark_models import setting_Col1D_langLRM_2comp_benchmark1
 
 
-GEOMETRIES = {'RADIAL_FLOW_CYLINDER_SHELL': 'radial',
-              'AXIAL_FLOW_FRUSTUM': 'frustum'}
+GEOMETRIES = {'CYLINDER_ANNULUS': 'radial',
+              'CONICAL_FRUSTUM': 'frustum'}
 
 # Every geometry a reference can be computed on, mapped to the prefix of its
 # file names, so that the geometries do not write over one another. The axial
@@ -46,9 +46,9 @@ GEOMETRIES = {'RADIAL_FLOW_CYLINDER_SHELL': 'radial',
 # chromatography benchmarks already cover it, but its reference is named the
 # same way.
 GEOMETRY_NAMES = {
-    'AXIAL_FLOW_CYLINDER': 'axial',
-    'RADIAL_FLOW_CYLINDER_SHELL': 'radial',
-    'AXIAL_FLOW_FRUSTUM': 'frustum',
+    'CYLINDER': 'axial',
+    'CYLINDER_ANNULUS': 'radial',
+    'CONICAL_FRUSTUM': 'frustum',
     }
 
 METHODS = [0, 3, 4, 5]

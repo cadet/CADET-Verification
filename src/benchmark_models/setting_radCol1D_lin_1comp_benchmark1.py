@@ -40,9 +40,9 @@ def get_model(
     model.input.model.unit_000.sec_001.quad_coeff = 0.0
     
     column = Dict()
-    column.unit_type = 'COLUMN_MODEL_1D'
-    column.geometry = 'RADIAL_FLOW_CYLINDER_SHELL'
-    column.forward_flow = 1
+    column.unit_type = 'COLUMN'
+    column.geometry = 'CYLINDER_ANNULUS'
+    column.flow_direction = 1
     # Q = 6.e-05, A = Q / (v*porosity) and A = 2.0 * pi * H * r_outer -> H = Q / (v*porosity) / (2.0 * pi * r_outer) = 0.2 m
     column.cylinder_height = 6.e-05 / (0.000575 * 0.37) / (2.0 * np.pi * 0.2)
     column.cross_section_area_outer = 2.0 * np.pi * column.cylinder_height * 0.2

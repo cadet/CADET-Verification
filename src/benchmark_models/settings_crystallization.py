@@ -96,7 +96,7 @@ def CSTR_PBM_growth(n_x, cadet_path, output_path):
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # CSTR
-    model.root.input.model.unit_001.unit_type = 'CSTR'
+    model.root.input.model.unit_001.unit_type = 'STIRRED_TANK'
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.use_analytic_jacobian = 1  # jacobian enabled
     model.root.input.model.unit_001.init_c = initial_c
@@ -312,13 +312,13 @@ def DPFR_PBM_primarySecondaryNucleationGrowth(n_x, n_col, cadet_path, output_pat
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # Tubular reactor
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.bed_length = 0.47
     model.root.input.model.unit_001.cross_section_area = 1.46e-4  # m^2
-    model.root.input.model.unit_001.col_porosity = 0.21
+    model.root.input.model.unit_001.col_porosity = 1.0
     model.root.input.model.unit_001.col_dispersion = 4.2e-05     # m^2/s
     model.root.input.model.unit_001.init_c = initial_c
     model.root.input.model.unit_001.npartype = 0
@@ -372,7 +372,10 @@ def DPFR_PBM_primarySecondaryNucleationGrowth(n_x, n_col, cadet_path, output_pat
     model.root.input.model.unit_002.ncomp = n_x
 
     # Connections
-    Q = 10.0*1e-6/60  # volumetric flow rate 10 ml/min
+    # The reactor holds no particles, so its porosity is one. The flow rate carries what the
+    # porosity used to, which keeps the interstitial velocity Q / (A eps) of the setting.
+    former_porosity = 0.21
+    Q = 10.0*1e-6/60 / former_porosity  # volumetric flow rate 10 ml/min over the former porosity
 
     model.root.input.model.connections.nswitches = 1
     model.root.input.model.connections.switch_000.section = 0
@@ -453,11 +456,11 @@ def PureAgg_Golovin(n_x: 'int, number of bins', x_c, x_max, v_0, N_0, beta_0, t,
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # CSTR/MSMPR
-    model.root.input.model.unit_001.unit_type = 'CSTR'
+    model.root.input.model.unit_001.unit_type = 'STIRRED_TANK'
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.use_analytic_jacobian = 1
     model.root.input.model.unit_001.init_c = initial_c
-    model.root.input.model.unit_001.init_volume = 500e-6
+    model.root.input.model.unit_001.init_liquid_volume = 500e-6
     model.root.input.model.unit_001.const_solid_volume = 0.0
     model.root.input.model.unit_001.adsorption_model = 'NONE'
 
@@ -553,11 +556,11 @@ def PureFrag_LinBi(n_x: 'int, number of bins', x_c, x_max, S_0, t, cadet_path, o
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # CSTR/MSMPR
-    model.root.input.model.unit_001.unit_type = 'CSTR'
+    model.root.input.model.unit_001.unit_type = 'STIRRED_TANK'
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.use_analytic_jacobian = 1
     model.root.input.model.unit_001.init_c = initial_c
-    model.root.input.model.unit_001.init_volume = 500e-6
+    model.root.input.model.unit_001.init_liquid_volume = 500e-6
     model.root.input.model.unit_001.const_solid_volume = 0.0
     model.root.input.model.unit_001.adsorption_model = 'NONE'
 
@@ -654,11 +657,11 @@ def Agg_frag(n_x: 'int, number of bins', x_c, x_max, beta_0, S_0, t, cadet_path,
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # CSTR/MSMPR
-    model.root.input.model.unit_001.unit_type = 'CSTR'
+    model.root.input.model.unit_001.unit_type = 'STIRRED_TANK'
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.use_analytic_jacobian = 1
     model.root.input.model.unit_001.init_c = initial_c
-    model.root.input.model.unit_001.init_volume = 500e-6
+    model.root.input.model.unit_001.init_liquid_volume = 500e-6
     model.root.input.model.unit_001.const_solid_volume = 0.0
     model.root.input.model.unit_001.adsorption_model = 'NONE'
 
@@ -778,11 +781,11 @@ def CSTR_PBM_aggregation_fragmentation(n_x: 'int, number of bins', x_c, x_max, g
     model.root.input.model.unit_000.sec_000.cube_coeff = nComp*[0.0,]
 
     # CSTR/MSMPR
-    model.root.input.model.unit_001.unit_type = 'CSTR'
+    model.root.input.model.unit_001.unit_type = 'STIRRED_TANK'
     model.root.input.model.unit_001.ncomp = nComp
     model.root.input.model.unit_001.use_analytic_jacobian = 1
     model.root.input.model.unit_001.init_c = initial_c
-    model.root.input.model.unit_001.init_volume = 500e-6
+    model.root.input.model.unit_001.init_liquid_volume = 500e-6
     model.root.input.model.unit_001.const_solid_volume = 0.0
     model.root.input.model.unit_001.adsorption_model = 'NONE'
 
@@ -906,9 +909,9 @@ def Agg_DPFR(n_x: 'int, number of x bins', n_col: 'int, number of z bins', x_c, 
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # Tubular reactor
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.bed_length = 0.47
     model.root.input.model.unit_001.cross_section_area = 1.46e-4*0.21  # m^2
@@ -1023,9 +1026,9 @@ def Frag_DPFR(n_x: 'int, number of x bins', n_col: 'int, number of z bins', x_c,
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # Tubular reactor
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.bed_length = 0.47
     model.root.input.model.unit_001.cross_section_area = 1.46e-4*0.21  # m^2
@@ -1160,9 +1163,9 @@ def DPFR_PBM_NGGR_aggregation(n_x: 'int, number of x bins', n_col: 'int, number 
     model.root.input.model.unit_000.sec_000.cube_coeff = nComp*[0.0,]
 
     # Tubular reactor
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = nComp
     model.root.input.model.unit_001.bed_length = 0.47
     model.root.input.model.unit_001.cross_section_area = 3.066e-05
@@ -1296,9 +1299,9 @@ def Agg_Frag_DPFR(n_x : 'int, number of x bins', n_col : 'int, number of z bins'
     model.root.input.model.unit_000.sec_000.cube_coeff = n_x*[0.0,]
 
     # Tubular reactor
-    model.root.input.model.unit_001.unit_type = 'COLUMN_MODEL_1D'
-    model.root.input.model.unit_001.geometry = 'AXIAL_FLOW_CYLINDER'
-    model.root.input.model.unit_001.forward_flow = 1
+    model.root.input.model.unit_001.unit_type = 'COLUMN'
+    model.root.input.model.unit_001.geometry = 'CYLINDER'
+    model.root.input.model.unit_001.flow_direction = 1
     model.root.input.model.unit_001.ncomp = n_x
     model.root.input.model.unit_001.bed_length = 0.47
     model.root.input.model.unit_001.cross_section_area = 1.46e-4*0.21  # m^2

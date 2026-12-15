@@ -15,7 +15,7 @@ from src.benchmark_models.setting_Col1D_lin_1comp_benchmark1 import get_column_g
 
 
 def get_model(
-        column_geometry='AXIAL_FLOW_CYLINDER',
+        column_geometry='CYLINDER',
         **kwargs):
     """The physical setting, without a spatial discretization.
 
@@ -37,9 +37,9 @@ def get_model(
     
     #%% Column unit
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_1D'
+    column.UNIT_TYPE = 'COLUMN'
     column.update(get_column_geometry_configuration(column_geometry))
-    column.forward_flow = 1
+    column.flow_direction = 1
     
     column.ncomp = 1
     column.col_dispersion = 5.75e-08

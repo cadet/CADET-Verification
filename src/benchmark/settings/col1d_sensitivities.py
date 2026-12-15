@@ -77,9 +77,9 @@ def particle_types_baseline(method, abstol, n_elem, n_particle):
     def particle():
         if is_fv:
             return {'SPATIAL_METHOD': 'FV', 'NCELLS': n_particle,
-                    'FV_BOUNDARY_ORDER': 2, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+                    'FV_BOUNDARY_ORDER': 2, 'DISC_TYPE': 'EQUIDISTANT'}
         return {'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': POLYDEG,
-                'PAR_NELEM': n_particle, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+                'PAR_NELEM': n_particle, 'DISC_TYPE': 'EQUIDISTANT'}
 
     return {
         'model': {'unit_001': {

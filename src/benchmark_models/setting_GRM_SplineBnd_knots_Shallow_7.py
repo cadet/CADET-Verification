@@ -43,9 +43,9 @@ def get_model(cadet_path, output_path, run_simulation, plot_result):
     model.root.input.model.unit_000.sec_001.quad_coeff = np.array([0.])
     
     
-    model.root.input.model.unit_001.unit_type = np.bytes_(b'COLUMN_MODEL_1D')
-    model.root.input.model.unit_001.geometry = np.bytes_(b'AXIAL_FLOW_CYLINDER')
-    model.root.input.model.unit_001.forward_flow = np.int32(1)
+    model.root.input.model.unit_001.unit_type = np.bytes_(b'COLUMN')
+    model.root.input.model.unit_001.geometry = np.bytes_(b'CYLINDER')
+    model.root.input.model.unit_001.flow_direction = np.int32(1)
     model.root.input.model.unit_001.npartype = np.int32(1)
     model.root.input.model.unit_001.ncomp = np.int32(1)
     model.root.input.model.unit_001.init_c = np.array([0.])
@@ -87,7 +87,7 @@ def get_model(cadet_path, output_path, run_simulation, plot_result):
         ])
     model.root.input.model.unit_001.particle_type_000.discretization.spatial_method = np.bytes_(b'FV')
     model.root.input.model.unit_001.particle_type_000.discretization.ncells = np.int32(15)
-    model.root.input.model.unit_001.particle_type_000.discretization.par_disc_type = np.bytes_(b'EQUIDISTANT')
+    model.root.input.model.unit_001.particle_type_000.discretization.disc_type = np.bytes_(b'EQUIDISTANT')
     
     
     model.root.input.model.unit_002.unit_type = np.bytes_(b'OUTLET')

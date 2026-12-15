@@ -54,11 +54,11 @@ FRUSTUM_SOLVER = {
 
 TWO_DIMENSIONAL_SOLVER = {
     'GS_TYPE': 1, 'MAX_KRYLOV': 0, 'MAX_RESTARTS': 10, 'SCHUR_SAFETY': 1.0e-8,
-    'NRAD': 2, 'RADIAL_DISC_TYPE': 'EQUIDISTANT',
+    'RADIAL_NCOL': 2, 'RADIAL_DISC_TYPE': 'EQUIDISTANT',
 }
 
 TWO_DIMENSIONAL_PARTICLE = {
-    'SPATIAL_METHOD': 'FV', 'NCELLS': 1, 'PAR_DISC_TYPE': ['EQUIDISTANT'],
+    'SPATIAL_METHOD': 'FV', 'NCELLS': 1, 'DISC_TYPE': ['EQUIDISTANT'],
 }
 
 
@@ -99,10 +99,27 @@ def baseline(bulk, time_integrator, solver=None, particle=None):
     }
 
 
+def axial_count(bulk):
+    """The field of @p bulk that states the axial resolution."""
+
+    return 'NELEM' if bulk['SPATIAL_METHOD'] == 'DG' else 'NCOL'
+
+
+def axially_named(bulk):
+    """@p bulk with its axial count named the way a 2D column names it."""
+
+    renamed = dict(bulk)
+    renamed['AXIAL_' + axial_count(bulk)] = renamed.pop(axial_count(bulk))
+
+    return renamed
+
+
 def refine_bulk(bulk):
 
+    key = axial_count(bulk)
+
     return dyadic('model/unit_001/discretization/'
-                  + ('NELEM' if bulk['SPATIAL_METHOD'] == 'DG' else 'NCOL'))
+                  + (key if key in bulk else 'AXIAL_' + key))
 
 
 # Method label, the bulk discretization it starts from, the grid its faces are
@@ -135,12 +152,16 @@ def methods(n_col, n_levels, grid, n_elem=2, dg_levels=None, with_weno2=True,
 
 def register_study(setting, file_name, model, entries, reference,
                    transport_model, solver=None, grid_key='GRID_FACES',
-                   n_levels_small=3, n_comp=1, n_bound=0, particle=None):
+                   two_dimensional=False, n_levels_small=3, n_comp=1,
+                   n_bound=0, particle=None):
     """One model, one convergence json, one benchmark per method."""
 
     names = []
 
     for label, bulk, grid, time_integrator, n_levels in entries:
+
+        if two_dimensional:
+            bulk = axially_named(bulk)
 
         names.append(register(Benchmark(
             name=file_name(label),
@@ -211,6 +232,7 @@ TWO_DIMENSIONAL = register_study(
     transport_model='COL2D',
     solver=TWO_DIMENSIONAL_SOLVER,
     grid_key='AXIAL_GRID_FACES',
+    two_dimensional=True,
     # The 2D column carries a particle type that is not resolved in space and
     # is therefore not refined, but still states how it is discretized.
     particle=TWO_DIMENSIONAL_PARTICLE,
@@ -261,10 +283,10 @@ def mixed_particle(method, n_cells):
 
     if method == 'FV':
         return {'SPATIAL_METHOD': 'FV', 'NCELLS': n_cells,
-                'FV_BOUNDARY_ORDER': 2, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+                'FV_BOUNDARY_ORDER': 2, 'DISC_TYPE': 'EQUIDISTANT'}
 
     return {'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': MIXED_POLYDEG,
-            'PAR_NELEM': n_cells, 'PAR_DISC_TYPE': 'EQUIDISTANT'}
+            'PAR_NELEM': n_cells, 'DISC_TYPE': 'EQUIDISTANT'}
 
 
 def mixed_refine(bulk_method, particle_method):

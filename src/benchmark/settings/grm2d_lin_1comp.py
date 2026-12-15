@@ -30,8 +30,8 @@ COLUMN = 'model/unit_000/discretization/'
 PARTICLE = 'model/unit_000/particle_type_*/discretization/'
 
 REFINE = combine(
-    dyadic(COLUMN + 'NCOL'),
-    dyadic(COLUMN + 'NRAD'),
+    dyadic(COLUMN + 'AXIAL_NCOL'),
+    dyadic(COLUMN + 'RADIAL_NCOL'),
     dyadic(PARTICLE + 'NCELLS'),
 )
 
@@ -111,8 +111,8 @@ def baseline(n_particle_types, n_col=4, n_rad=RADIAL_ZONES, n_cells=None):
 
     unit = {'discretization': {
         'SPATIAL_METHOD': 'FV',
-        'NCOL': n_col,
-        'NRAD': n_rad,
+        'AXIAL_NCOL': n_col,
+        'RADIAL_NCOL': n_rad,
         'RADIAL_DISC_TYPE': 'EQUIDISTANT',
         'weno': {'BOUNDARY_MODEL': 0, 'WENO_EPS': 1e-10, 'WENO_ORDER': 3},
         'GS_TYPE': 1,
@@ -128,7 +128,7 @@ def baseline(n_particle_types, n_col=4, n_rad=RADIAL_ZONES, n_cells=None):
                 'SPATIAL_METHOD': 'FV',
                 'NCELLS': n_cells,
                 'FV_BOUNDARY_ORDER': 2,
-                'PAR_DISC_TYPE': 'EQUIDISTANT',
+                'DISC_TYPE': 'EQUIDISTANT',
             }}
 
     return {

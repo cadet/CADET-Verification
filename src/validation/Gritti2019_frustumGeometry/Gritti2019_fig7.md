@@ -40,12 +40,12 @@ from the paper's own equations and numbers.
 
 ## Model choice
 
-**Geometry.** `COLUMN_MODEL_1D` with `GEOMETRY='AXIAL_FLOW_CYLINDER'` for the
-cylindrical column and `GEOMETRY='AXIAL_FLOW_FRUSTUM'` for both cone
+**Geometry.** `UNIT_TYPE='COLUMN'` with `GEOMETRY='CYLINDER'` for the
+cylindrical column and `GEOMETRY='CONICAL_FRUSTUM'` for both cone
 directions. Since both cones are the same physical tube, they share
 `CROSS_SECTION_AREA_SMALL_END` and `_LARGE_END` and differ only in
-`FORWARD_FLOW`: 0 is flow from the small end at z = 0 to the large end at z = L,
-1 is the reverse. The varying cross-section and velocity are resolved directly,
+`FLOW_DIRECTION`: 1 is flow from the large end to the small end, which is the
+direction the frustum is set up in, -1 is the reverse. The varying cross-section and velocity are resolved directly,
 with no cylindrical approximation of the cone. A non-adsorbing tracer run
 confirms the convention: the mean transit time is the same in both directions
 (1.972 and 1.976 min) and agrees with eps_t*V_col/Fv = 1.966 min to under 0.5 %.
@@ -110,7 +110,7 @@ Physical parameters in SI units: L = 0.15 m for all columns; total porosity
 eps_t = 0.65 (the paper's own value, Sec. 4.1.4); cylinder r_e = 1.5 mm,
 Fv = 0.35 mL/min, V_col = 1.06 cm^3; frustum small end r = 1.05 mm, large end
 r = 2.10 mm, Fv = 0.40 mL/min, V_col = 1.21 cm^3. rho_s = 2 is
-`FORWARD_FLOW=0` (small to large), rho_s = 0.5 is `FORWARD_FLOW=1`.
+`FLOW_DIRECTION=-1` (small to large), rho_s = 0.5 is `FLOW_DIRECTION=1`.
 
 The LSSM parameters are derived, not fitted, from two of the paper's equations
 evaluated on the cylindrical column alone:

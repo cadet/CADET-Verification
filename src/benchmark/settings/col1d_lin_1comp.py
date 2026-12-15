@@ -50,7 +50,7 @@ def baseline_dg(n_elem, par_n_elem=None):
         unit['particle_type_000'] = {'discretization': {
             'SPATIAL_METHOD': 'DG',
             'PAR_POLYDEG': POLYDEG,
-            'PAR_DISC_TYPE': 'EQUIDISTANT',
+            'DISC_TYPE': 'EQUIDISTANT',
             'PAR_NELEM': par_n_elem,
         }}
 
@@ -66,7 +66,7 @@ def baseline_fv(n_col, par_n_cells=None):
         unit['particle_type_000'] = {'discretization': {
             'SPATIAL_METHOD': 'FV',
             'FV_BOUNDARY_ORDER': 2,
-            'PAR_DISC_TYPE': 'EQUIDISTANT',
+            'DISC_TYPE': 'EQUIDISTANT',
             'NCELLS': par_n_cells,
         }}
 

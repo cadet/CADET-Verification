@@ -49,7 +49,7 @@ def baseline():
                 'particle_type_000': {
                     'discretization': {
                         'SPATIAL_METHOD': 'DG', 'PAR_POLYDEG': 3,
-                        'PAR_NELEM': 1, 'PAR_DISC_TYPE': 'EQUIDISTANT'}},
+                        'PAR_NELEM': 1, 'DISC_TYPE': 'EQUIDISTANT'}},
             },
         },
         'solver': {'time_integrator': {'ABSTOL': 1e-8}},

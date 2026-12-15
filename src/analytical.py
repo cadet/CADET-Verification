@@ -18,15 +18,15 @@ constant interstitial volumetric flux. Both are geometry specific:
 
     geometry                     | w(x)    | q
     -----------------------------|---------|------------------
-    AXIAL_FLOW_CYLINDER          | 1       | Q / (eps A)
-    RADIAL_FLOW_CYLINDER_SHELL   | rho(x)  | Q / (2 pi H eps)
-    AXIAL_FLOW_FRUSTUM           | r(x)^2  | Q / (pi eps)
+    CYLINDER          | 1       | Q / (eps A)
+    CYLINDER_ANNULUS   | rho(x)  | Q / (2 pi H eps)
+    CONICAL_FRUSTUM           | r(x)^2  | Q / (pi eps)
 
 With the linear "radius" s(x) = s_0 + m x, m = (s_1 - s_0) / L, where
 
-    RADIAL_FLOW_CYLINDER_SHELL: s_0 = inner radius, s_1 = outer radius
+    CYLINDER_ANNULUS: s_0 = inner radius, s_1 = outer radius
                                 (rho = s, and m = 1 since L = s_1 - s_0)
-    AXIAL_FLOW_FRUSTUM:         s_0 = large end radius, s_1 = small end radius
+    CONICAL_FRUSTUM:         s_0 = large end radius, s_1 = small end radius
 
 all three cases are covered by w(x) = s(x)^p with the geometry weight power
 p = 0, 1, 2, respectively. The local interstitial velocity is q / w(x).
@@ -125,9 +125,9 @@ from scipy.special import jv, yv
 
 
 GEOMETRIES = (
-    'AXIAL_FLOW_CYLINDER',
-    'RADIAL_FLOW_CYLINDER_SHELL',
-    'AXIAL_FLOW_FRUSTUM',
+    'CYLINDER',
+    'CYLINDER_ANNULUS',
+    'CONICAL_FRUSTUM',
 )
 
 # Representation of the written reference files: a DG solution of polynomial
@@ -276,48 +276,48 @@ class ColumnGeometry:
         porosity : float
             Column (interstitial) porosity.
         cross_section_area : float
-            Cross section area, required for AXIAL_FLOW_CYLINDER.
+            Cross section area, required for CYLINDER.
         cylinder_height : float
-            Cylinder height H, required for RADIAL_FLOW_CYLINDER_SHELL.
+            Cylinder height H, required for CYLINDER_ANNULUS.
 
         Returns
         -------
         float
             q, such that the local interstitial velocity is q / w(x).
         """
-        if self.kind == 'AXIAL_FLOW_CYLINDER':
+        if self.kind == 'CYLINDER':
             return flow_rate / (porosity * cross_section_area)
-        if self.kind == 'RADIAL_FLOW_CYLINDER_SHELL':
+        if self.kind == 'CYLINDER_ANNULUS':
             return flow_rate / (2.0 * np.pi * cylinder_height * porosity)
         return flow_rate / (np.pi * porosity)
 
 
-def flows_towards_increasing_x(geometry_kind, forward_flow):
+def flows_towards_increasing_x(geometry_kind, flow_direction):
     """Return whether the flow runs towards increasing x, i.e. increasing index.
 
     Mirrors the convention of CADET-Core (see
     VariableCrossSectionConvectionDispersionOperatorBaseDG::internalForwardFlow and
     RadialConvectionDispersionOperatorBaseFV::configure): the transport coordinate x
-    runs along the flow path for the axial cylinder and the frustum, so forward flow
-    means increasing x. For the radial cylinder shell, x is the radius itself and
-    increases from the inner to the outer radius, whereas the default (forward) flow
+    runs along the flow path for the cylinder and the conical frustum, so a direction of 1
+    means increasing x. For the cylinder annulus, x is the radius itself and
+    increases from the inner to the outer radius, whereas the default flow
     direction runs from the larger to the smaller radius, i.e. towards decreasing x.
 
     Parameters
     ----------
     geometry_kind : string
         One of GEOMETRIES.
-    forward_flow : bool
-        Value of the FORWARD_FLOW field.
+    flow_direction : int
+        Value of the FLOW_DIRECTION field, 1 or -1.
 
     Returns
     -------
     bool
         True if the flow runs towards increasing x.
     """
-    if geometry_kind == 'RADIAL_FLOW_CYLINDER_SHELL':
-        return not forward_flow
-    return bool(forward_flow)
+    if geometry_kind == 'CYLINDER_ANNULUS':
+        return flow_direction < 0
+    return flow_direction > 0
 
 
 def geometry_from_unit_config(unit):
@@ -339,10 +339,10 @@ def geometry_from_unit_config(unit):
     kind = _string(_lookup(unit, 'GEOMETRY'))
     bed_length = _scalar(_lookup(unit, 'BED_LENGTH'))
 
-    if kind == 'AXIAL_FLOW_CYLINDER':
+    if kind == 'CYLINDER':
         return ColumnGeometry(kind, bed_length, 0, 1.0, 1.0)
 
-    if kind == 'RADIAL_FLOW_CYLINDER_SHELL':
+    if kind == 'CYLINDER_ANNULUS':
         height = _scalar(_lookup(unit, 'CYLINDER_HEIGHT'))
         area_outer = _scalar(_lookup(unit, 'CROSS_SECTION_AREA_OUTER'))
         # A = 2 pi r H => r = A / (2 pi H); the inner radius follows from the
@@ -351,7 +351,7 @@ def geometry_from_unit_config(unit):
         radius_inner = radius_outer - bed_length
         return ColumnGeometry(kind, bed_length, 1, radius_inner, radius_outer)
 
-    if kind == 'AXIAL_FLOW_FRUSTUM':
+    if kind == 'CONICAL_FRUSTUM':
         area_large = _scalar(_lookup(unit, 'CROSS_SECTION_AREA_LARGE_END'))
         area_small = _scalar(_lookup(unit, 'CROSS_SECTION_AREA_SMALL_END'))
         # A = pi r^2 => r = sqrt(A / pi); the large end is at x = 0.
@@ -376,7 +376,7 @@ def transport_parameters_from_config(config, unit_id='001'):
     -------
     dict
         geometry (ColumnGeometry), flux_coefficient q, col_dispersion D,
-        flow_rate, porosity and forward_flow.
+        flow_rate, porosity and flow_direction.
     """
     model = _lookup(_lookup(config, 'input'), 'model')
     unit = _lookup(model, 'unit_' + unit_id)
@@ -384,7 +384,7 @@ def transport_parameters_from_config(config, unit_id='001'):
     geometry = geometry_from_unit_config(unit)
     porosity = _scalar(_lookup(unit, 'COL_POROSITY'))
     dispersion = _scalar(_lookup(unit, 'COL_DISPERSION'))
-    forward_flow = bool(_scalar(_lookup(unit, 'FORWARD_FLOW', 1)))
+    flow_direction = _scalar(_lookup(unit, 'FLOW_DIRECTION', 1))
 
     # Volumetric flow rate into the column unit, read from the (single switch)
     # connections matrix, whose rows are
@@ -418,7 +418,7 @@ def transport_parameters_from_config(config, unit_id='001'):
         'col_dispersion': dispersion,
         'flow_rate': flow_rate,
         'porosity': porosity,
-        'forward_flow': forward_flow,
+        'flow_direction': flow_direction,
     }
 
 
@@ -988,7 +988,7 @@ def analytical_solution_from_config(xi, t, config, unit_id='001',
         init_profile=init_profile,
         n_modes=n_modes,
         towards_increasing_x=flows_towards_increasing_x(
-            parameters['geometry'].kind, parameters['forward_flow']
+            parameters['geometry'].kind, parameters['flow_direction']
         ),
     )
 
@@ -1005,19 +1005,19 @@ def analytical_solution_from_config(xi, t, config, unit_id='001',
 # analytical solution is available for them, see the module docstring.
 REFERENCE_SETTINGS = {
     'radialAdvDPFR_1comp_benchmark1': {
-        'column_geometry': 'RADIAL_FLOW_CYLINDER_SHELL',
+        'column_geometry': 'CYLINDER_ANNULUS',
         'advection': True, 'dispersion': False,
     },
     'radialDispDPFR_1comp_benchmark1': {
-        'column_geometry': 'RADIAL_FLOW_CYLINDER_SHELL',
+        'column_geometry': 'CYLINDER_ANNULUS',
         'advection': False, 'dispersion': True,
     },
     'frustumAdvDPFR_1comp_benchmark1': {
-        'column_geometry': 'AXIAL_FLOW_FRUSTUM',
+        'column_geometry': 'CONICAL_FRUSTUM',
         'advection': True, 'dispersion': False,
     },
     'frustumDispDPFR_1comp_benchmark1': {
-        'column_geometry': 'AXIAL_FLOW_FRUSTUM',
+        'column_geometry': 'CONICAL_FRUSTUM',
         'advection': False, 'dispersion': True,
     },
 }
@@ -1163,7 +1163,7 @@ def write_reference_h5(file_name, unit_config, times, values,
                        'CROSS_SECTION_AREA_LARGE_END',
                        'CROSS_SECTION_AREA_SMALL_END']
     copied_fields = geometry_fields + ['UNIT_TYPE', 'NCOMP', 'COL_POROSITY',
-                                       'COL_DISPERSION', 'FORWARD_FLOW']
+                                       'COL_DISPERSION', 'FLOW_DIRECTION']
 
     with h5py.File(file_name, 'w') as h5:
         unit = h5.create_group('input/model/unit_001')
@@ -1247,7 +1247,7 @@ def generate_reference(setting_name, model_kwargs, output_dir=REFERENCE_DIR,
     unit_config = config['input']['model']['unit_001']
     parameters = transport_parameters_from_config(config)
     towards_increasing_x = flows_towards_increasing_x(
-        parameters['geometry'].kind, parameters['forward_flow']
+        parameters['geometry'].kind, parameters['flow_direction']
     )
 
     init_profile = setting.get_initial_profile(**kwargs)
