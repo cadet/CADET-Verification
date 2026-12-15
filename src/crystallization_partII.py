@@ -401,6 +401,8 @@ def PBM_aggregation_fragmentation_EOC_test(cadet_path, small_test, output_path, 
         n_x, x_c, x_max, 1, t, cadet_path, output_path)
         model.save()
         return_data = model.run_simulation()
+        if not return_data.return_code == 0:
+            raise Exception(f"{model.filename} simulation failed with {return_data.error_message}")
         model.load_from_file()
         sim = model.root.output.solution.unit_001.solution_outlet[-1,1:-1]
         normalized_l1.append(calculate_normalized_error(spl(x_ct), sim, x_ct, x_grid))
@@ -557,7 +559,7 @@ def DPFR_constAggregation_EOC_test(cadet_path, small_test, output_path, referenc
         model.save()
         return_return_data = model.run_simulation()
         if not return_return_data.return_code == 0:
-            raise Exception(f"{model.filename} simulation failed with {return_data.error_message}")
+            raise Exception(f"{model.filename} simulation failed with {return_return_data.error_message}")
         model.load_from_file()
 
         n_xs.append(model.root.output.solution.unit_001.solution_outlet[-1, :])
