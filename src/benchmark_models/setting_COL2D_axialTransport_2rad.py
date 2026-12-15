@@ -71,7 +71,7 @@ def get_model():
 
     disc = column.discretization
     disc.USE_ANALYTIC_JACOBIAN = 1
-    disc.NRAD = nrad
+    disc.RADIAL_NCOL = nrad
     disc.RADIAL_DISC_TYPE = 'EQUIDISTANT'
     disc.GS_TYPE = 1
     disc.MAX_KRYLOV = 0

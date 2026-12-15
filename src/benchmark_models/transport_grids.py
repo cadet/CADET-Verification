@@ -157,10 +157,11 @@ def cell_count(unit):
 
     discretization = unit['discretization']
 
+    # A 2D unit names the direction of each of its counts, a 1D unit has one
     if str(discretization['SPATIAL_METHOD']).upper() == 'FV':
-        return discretization['NCOL']
+        return discretization.get('AXIAL_NCOL') or discretization['NCOL']
 
-    return discretization['NELEM']
+    return discretization.get('AXIAL_NELEM') or discretization['NELEM']
 
 
 def grid_faces(unit, grid, n_cells):

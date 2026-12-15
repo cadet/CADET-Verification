@@ -20,7 +20,7 @@ STUDIES = {
     'FRUSTUM': ('COL1D_frustumTransport_1comp_benchmark1',
                 ['WENO2', 'WENO3', 'WENO3nonEq', 'KOREN']),
     'TWO_DIMENSIONAL': ('COL2D_transport_1comp_benchmark1',
-                        ['WENO3', 'KOREN']),
+                        ['WENO3', 'WENO3nonEq', 'KOREN', 'KORENnonEq']),
     'MCT': ('MCT_transport_1comp_benchmark1',
             ['WENO3', 'WENO3nonEq', 'KOREN', 'KORENnonEq']),
 }
@@ -96,8 +96,8 @@ def test_a_non_equidistant_benchmark_writes_the_faces_of_its_grid():
             assert 'GRID_FACES' not in discretization
 
 
-def test_the_two_dimensional_study_has_no_user_defined_axial_grid():
-    """The axial direction of a 2D column is discretized equidistantly only."""
+def test_the_two_dimensional_study_puts_its_faces_on_the_axial_grid():
+    """A 2D column takes its axial faces under the direction they belong to."""
 
     for name in tc.TWO_DIMENSIONAL:
         benchmark = registry.get(name)
@@ -106,9 +106,14 @@ def test_the_two_dimensional_study_has_no_user_defined_axial_grid():
             **benchmark.model_kwargs)['input']['model']['unit_001'][
                 'discretization']
 
-        assert discretization['NRAD'] == 2
-        assert 'AXIAL_GRID_FACES' not in discretization
+        assert discretization['RADIAL_NCOL'] == 2
+        assert ('AXIAL_GRID_FACES' in discretization) == ('nonEq' in name)
         assert 'GRID_FACES' not in discretization
+
+        if 'nonEq' in name:
+            assert discretization['AXIAL_DISC_TYPE'] == 'USER_DEFINED'
+            assert len(discretization['AXIAL_GRID_FACES']) == \
+                discretization['AXIAL_NCOL'] + 1
 
 
 def test_the_radial_direction_of_the_two_dimensional_study_stays_coarse():

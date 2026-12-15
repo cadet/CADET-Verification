@@ -95,18 +95,18 @@ def discretization_axes(discretization, unit_id='001', particle_type='000'):
     if bulk is None:
         return {'ax': None, 'par': None, 'rad': None}
 
-    radial_cells = _get(bulk, 'RAD_NELEM', 'NRAD')
+    radial_cells = _get(bulk, 'RADIAL_NELEM', 'RADIAL_NCOL')
     is_fv = _get(bulk, 'SPATIAL_METHOD') == 'FV'
 
     if is_fv:
-        axial = (0, _get(bulk, 'NCOL', 'AX_NELEM', 'NELEM'))
+        axial = (0, _get(bulk, 'AXIAL_NCOL', 'NCOL', 'AXIAL_NELEM', 'NELEM'))
         radial = None if radial_cells is None else (0, radial_cells)
     elif radial_cells is None:
-        axial = (_get(bulk, 'POLYDEG', 'AX_POLYDEG'), _get(bulk, 'NELEM'))
+        axial = (_get(bulk, 'POLYDEG', 'AXIAL_POLYDEG'), _get(bulk, 'NELEM'))
         radial = None
     else:
-        axial = (_get(bulk, 'AX_POLYDEG', 'POLYDEG'), _get(bulk, 'AX_NELEM', 'NELEM'))
-        radial = (_get(bulk, 'RAD_POLYDEG'), radial_cells)
+        axial = (_get(bulk, 'AXIAL_POLYDEG', 'POLYDEG'), _get(bulk, 'AXIAL_NELEM', 'NELEM'))
+        radial = (_get(bulk, 'RADIAL_POLYDEG'), radial_cells)
 
     if particle is None:
         par = None

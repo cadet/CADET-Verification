@@ -54,7 +54,7 @@ FRUSTUM_SOLVER = {
 
 TWO_DIMENSIONAL_SOLVER = {
     'GS_TYPE': 1, 'MAX_KRYLOV': 0, 'MAX_RESTARTS': 10, 'SCHUR_SAFETY': 1.0e-8,
-    'NRAD': 2, 'RADIAL_DISC_TYPE': 'EQUIDISTANT',
+    'RADIAL_NCOL': 2, 'RADIAL_DISC_TYPE': 'EQUIDISTANT',
 }
 
 TWO_DIMENSIONAL_PARTICLE = {
@@ -99,23 +99,33 @@ def baseline(bulk, time_integrator, solver=None, particle=None):
     }
 
 
+def axial_count(bulk):
+    """The field of @p bulk that states the axial resolution."""
+
+    return 'NELEM' if bulk['SPATIAL_METHOD'] == 'DG' else 'NCOL'
+
+
+def axially_named(bulk):
+    """@p bulk with its axial count named the way a 2D column names it."""
+
+    renamed = dict(bulk)
+    renamed['AXIAL_' + axial_count(bulk)] = renamed.pop(axial_count(bulk))
+
+    return renamed
+
+
 def refine_bulk(bulk):
 
+    key = axial_count(bulk)
+
     return dyadic('model/unit_001/discretization/'
-                  + ('NELEM' if bulk['SPATIAL_METHOD'] == 'DG' else 'NCOL'))
+                  + (key if key in bulk else 'AXIAL_' + key))
 
 
 # Method label, the bulk discretization it starts from, the grid its faces are
 # put on, the time integration it runs with, and the number of levels.
-def methods(n_col, n_levels, grid=None, n_elem=2, dg_levels=None,
-            with_weno2=True, with_koren_non_equidistant=False,
-            with_galerkin=False, with_non_equidistant=True):
-    """The methods one study is run with.
-
-    with_non_equidistant says whether the bulk can be discretized on a user
-    defined grid at all. The axial direction of a two dimensional column
-    cannot, so that study runs the equidistant methods only.
-    """
+def methods(n_col, n_levels, grid, n_elem=2, dg_levels=None, with_weno2=True,
+            with_koren_non_equidistant=False, with_galerkin=False):
 
     entries = []
 
@@ -125,14 +135,11 @@ def methods(n_col, n_levels, grid=None, n_elem=2, dg_levels=None,
 
     entries.append(('WENO3', weno(3, n_col), None, TIME_INTEGRATOR_FV,
                     n_levels))
-
-    if with_non_equidistant:
-        entries.append(('WENO3nonEq', weno(3, n_col), grid, TIME_INTEGRATOR_FV,
-                        n_levels))
-
+    entries.append(('WENO3nonEq', weno(3, n_col), grid, TIME_INTEGRATOR_FV,
+                    n_levels))
     entries.append(('KOREN', koren(n_col), None, TIME_INTEGRATOR_FV, n_levels))
 
-    if with_koren_non_equidistant and with_non_equidistant:
+    if with_koren_non_equidistant:
         entries.append(('KORENnonEq', koren(n_col), grid, TIME_INTEGRATOR_FV,
                         n_levels))
 
@@ -145,12 +152,16 @@ def methods(n_col, n_levels, grid=None, n_elem=2, dg_levels=None,
 
 def register_study(setting, file_name, model, entries, reference,
                    transport_model, solver=None, grid_key='GRID_FACES',
-                   n_levels_small=3, n_comp=1, n_bound=0, particle=None):
+                   two_dimensional=False, n_levels_small=3, n_comp=1,
+                   n_bound=0, particle=None):
     """One model, one convergence json, one benchmark per method."""
 
     names = []
 
     for label, bulk, grid, time_integrator, n_levels in entries:
+
+        if two_dimensional:
+            bulk = axially_named(bulk)
 
         names.append(register(Benchmark(
             name=file_name(label),
@@ -215,10 +226,13 @@ TWO_DIMENSIONAL = register_study(
     entries=[(label, bulk, grid, TIME_INTEGRATOR_2D, 7)
              for label, bulk, grid, _, _ in methods(
                  n_col=8, n_levels=7, with_weno2=False,
-                 with_non_equidistant=False)],
+                 with_koren_non_equidistant=True,
+                 grid=transport_grids.grid_sinusoidal_perturbation)],
     reference=None,
     transport_model='COL2D',
     solver=TWO_DIMENSIONAL_SOLVER,
+    grid_key='AXIAL_GRID_FACES',
+    two_dimensional=True,
     # The 2D column carries a particle type that is not resolved in space and
     # is therefore not refined, but still states how it is discretized.
     particle=TWO_DIMENSIONAL_PARTICLE,

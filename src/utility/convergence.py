@@ -2248,7 +2248,7 @@ def generate_bulkDisc_name(disc):
         
         polyDeg = get_case_insensitive(disc, "POLYDEG")
         if polyDeg is None:
-            polyDeg = get_case_insensitive(disc, "AX_POLYDEG")
+            polyDeg = get_case_insensitive(disc, "AXIAL_POLYDEG")
         if polyDeg is None:
             return name
         return name + "_P" + str(polyDeg)

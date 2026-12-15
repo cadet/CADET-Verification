@@ -301,18 +301,21 @@ def GRM2D_linBnd_benchmark1(
     if axMethod > 0:
         column.discretization.SPATIAL_METHOD = "DG"
         if column.get('SPATIAL_RESOLUTION_BULK', '1D') == '2D':
-            column.discretization.AX_POLYDEG = axMethod
-            column.discretization.AX_NELEM = axNElem
-            column.discretization.RAD_POLYDEG = radMethod
-            column.discretization.RAD_NELEM = radNElem
+            column.discretization.AXIAL_POLYDEG = axMethod
+            column.discretization.AXIAL_NELEM = axNElem
+            column.discretization.RADIAL_POLYDEG = radMethod
+            column.discretization.RADIAL_NELEM = radNElem
         else:
             column.discretization.POLYDEG = axMethod
             column.discretization.NELEM = axNElem
             column.discretization.USE_COLLOCATION_DG = 0  # exact integration DG
     elif axMethod == 0:
         column.discretization.SPATIAL_METHOD = "FV"
-        column.discretization.NCOL = axNElem
-        column.discretization.NRAD = radNElem
+        if column.get('SPATIAL_RESOLUTION_BULK', '1D') == '2D':
+            column.discretization.AXIAL_NCOL = axNElem
+            column.discretization.RADIAL_NCOL = radNElem
+        else:
+            column.discretization.NCOL = axNElem
         column.discretization.SCHUR_SAFETY = 1.0e-8
         column.discretization.weno.BOUNDARY_MODEL = 0
         column.discretization.weno.WENO_EPS = 1e-10
@@ -515,9 +518,9 @@ def build(discretization, **model_kwargs):
     """
 
     ax_method, ax_cells = _resolution(
-        discretization, COLUMN, 'AX_POLYDEG', ('NCOL', 'AX_NELEM'))
+        discretization, COLUMN, 'AXIAL_POLYDEG', ('AXIAL_NCOL', 'AXIAL_NELEM'))
     rad_method, rad_cells = _resolution(
-        discretization, COLUMN, 'RAD_POLYDEG', ('NRAD', 'RAD_NELEM'))
+        discretization, COLUMN, 'RADIAL_POLYDEG', ('RADIAL_NCOL', 'RADIAL_NELEM'))
     par_method, par_cells = _resolution(
         discretization, PARTICLE, 'PAR_POLYDEG', ('NCELLS', 'PAR_NELEM'))
 

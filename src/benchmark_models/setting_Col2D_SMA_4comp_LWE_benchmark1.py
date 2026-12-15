@@ -71,11 +71,11 @@ def get_model(
     # Spatial discretization of interstitial / bulk volume
     column.discretization.spatial_method = 'DG'
     column.discretization.USE_COLLOCATION_DG = 0  # exact integration DG
-    column.discretization.AX_POLYDEG = kwargs.get('axP', polyDeg)
-    column.discretization.AX_NELEM = axNElem
+    column.discretization.AXIAL_POLYDEG = kwargs.get('axP', polyDeg)
+    column.discretization.AXIAL_NELEM = axNElem
     column.discretization.RADIAL_DISC_TYPE = 'EQUIDISTANT'
-    column.discretization.RAD_POLYDEG = kwargs.get('radP', polyDeg)
-    column.discretization.RAD_NELEM = radNElem
+    column.discretization.RADIAL_POLYDEG = kwargs.get('radP', polyDeg)
+    column.discretization.RADIAL_NELEM = radNElem
     column.discretization.USE_ANALYTIC_JACOBIAN = 1
     
     if particle_type is not None:

@@ -51,9 +51,9 @@ def test_the_three_directions_are_refined_at_once(small_test):
 
     assert len(levels) == (4 if small_test else 5)
 
-    assert [values_at(level, COLUMN + 'NCOL')[0] for level in levels] == \
+    assert [values_at(level, COLUMN + 'AXIAL_NCOL')[0] for level in levels] == \
         [4, 8, 16, 32] + ([] if small_test else [64])
-    assert [values_at(level, COLUMN + 'NRAD')[0] for level in levels] == \
+    assert [values_at(level, COLUMN + 'RADIAL_NCOL')[0] for level in levels] == \
         [3, 6, 12, 24] + ([] if small_test else [48])
     assert [values_at(level, PARTICLE + 'NCELLS')[0] for level in levels] == \
         [2, 4, 8, 16] + ([] if small_test else [32])
@@ -74,7 +74,7 @@ def test_the_radial_resolution_decides_the_number_of_ports():
 
     for level in levels[:2]:
         config = build(benchmark.model, level, **benchmark.model_kwargs)
-        n_rad = values_at(level, COLUMN + 'NRAD')[0]
+        n_rad = values_at(level, COLUMN + 'RADIAL_NCOL')[0]
         units = [key for key in config['input']['model']
                  if str(key).startswith('unit_')]
 

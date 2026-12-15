@@ -25,15 +25,15 @@ def discretization(ax_method, ax_cells,
             bulk['POLYDEG'] = ax_method
             bulk['NELEM'] = ax_cells
         else:
-            bulk['AX_POLYDEG'] = ax_method
-            bulk['AX_NELEM'] = ax_cells
+            bulk['AXIAL_POLYDEG'] = ax_method
+            bulk['AXIAL_NELEM'] = ax_cells
 
     if rad_method is not None:
         if rad_method == 0:
-            bulk['NRAD'] = rad_cells
+            bulk['RADIAL_NCOL'] = rad_cells
         else:
-            bulk['RAD_POLYDEG'] = rad_method
-            bulk['RAD_NELEM'] = rad_cells
+            bulk['RADIAL_POLYDEG'] = rad_method
+            bulk['RADIAL_NELEM'] = rad_cells
 
     unit = {'discretization': bulk}
 
