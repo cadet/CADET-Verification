@@ -86,7 +86,7 @@ def get_model(use_ion_conc: bool, cadet_path, output_path, run_simulation, plot_
     model.root.input.model.unit_001.particle_type_000.par_radius = 0.0425e-3            # m     
     model.root.input.model.unit_001.particle_type_000.film_diffusion = [1, 1.41e-5,]     # m/s
     model.root.input.model.unit_001.particle_type_000.pore_diffusion = [1, 1.99e-11]      # m^2/s  
-    model.root.input.model.unit_001.particle_type_000.surface_diffusion = [0.0, 0.0]      
+    model.root.input.model.unit_001.particle_type_000.surface_diffusion = [0.0]
     
     model.root.input.model.unit_001.particle_type_000.nbound = [0, 1,]
 

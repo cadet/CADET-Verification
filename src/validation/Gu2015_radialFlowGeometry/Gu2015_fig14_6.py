@@ -239,7 +239,7 @@ def get_model(ncol=200, par_ncells=4, n_points=900, spatial_method='FV',
     col.particle_type_000.pore_accessibility = [EXF, EXF, EXF]
     col.particle_type_000.par_radius = RP
     col.particle_type_000.pore_diffusion = [PAPER[1]['Dp'], PAPER[2]['Dp'], PAPER[3]['Dp']]
-    col.particle_type_000.surface_diffusion = [0.0, 0.0, 0.0]
+    col.particle_type_000.surface_diffusion = [0.0]
 
     # Pore-liquid reaction: same reaction and same rate constants as in the
     # bulk, because eps_ap cancels out of Eq. 10.11 (see the markdown file).
