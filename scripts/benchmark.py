@@ -137,7 +137,7 @@ def shared_reference(benchmark, output_path, series, producing, small_test,
 
 def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
               n_jobs=1, data_path=None, use_reference=True,
-              reference_series=None):
+              producing=None, references=None):
     """Measures every series of one benchmark with one build.
 
     The simulations run serially unless asked otherwise, because simulations
@@ -147,23 +147,34 @@ def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
     reaches both the simulation files and the convergence json, so that the
     repetitions of all of them are one pass over that directory.
 
-    Where no stated reference applies, the series that makes one is measured
-    first, since the level it makes it out of has to exist by the time the
-    others are analyzed. That series runs one level further than it reports
-    and takes that level as its own reference, the way any series without a
-    stated one does.
+    Where no reference applies, the series that makes one is measured first,
+    since the level it makes it out of has to exist by the time the others are
+    analyzed. That series runs one level further than it reports and takes
+    that level as its own reference, the way any series without a stated one
+    does.
+
+    A series that states a reference of its own is measured against that one
+    instead, which is what a series solving a model a stored solution covers
+    should be measured against.
     """
 
     Path(output_path).mkdir(parents=True, exist_ok=True)
 
-    producing = reference_series or next((name for name in series if name), None)
-
-    reference = shared_reference(benchmark, output_path, series, producing,
-                                 small_test, cadet_path, data_path,
-                                 use_reference)
+    made = shared_reference(benchmark, output_path, series, producing,
+                            small_test, cadet_path, data_path, use_reference)
 
     def makes_the_reference(variant_name):
-        return reference is not None and variant_name == producing
+        return made is not None and variant_name == producing
+
+    def reference_for(variant_name):
+
+        stated = runner.series_reference(
+            (references or {}).get(variant_name), benchmark, data_path)
+
+        if stated is not None:
+            return stated
+
+        return None if makes_the_reference(variant_name) else made
 
     def analyze(variant_name, variant, rerun_sims):
         return runner.run_benchmark(
@@ -177,7 +188,7 @@ def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
             rerun_sims=rerun_sims,
             data_path=data_path,
             use_reference=use_reference,
-            reference=None if makes_the_reference(variant_name) else reference,
+            reference=reference_for(variant_name),
             extra_levels=(runner.spare_level(benchmark)
                           if makes_the_reference(variant_name) else 0),
         )
@@ -206,7 +217,8 @@ def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
 
 def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
                   small_test, series, delete_h5_files=True, n_jobs=1,
-                  data_path=None, use_reference=True, reference_series=None):
+                  data_path=None, use_reference=True, producing=None,
+                  references=None):
     """Measures every series of one benchmark with every build.
 
     Each build writes into its own directory, so that builds do not overwrite each
@@ -234,7 +246,8 @@ def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
                 n_jobs=n_jobs,
                 data_path=data_path,
                 use_reference=use_reference,
-                reference_series=reference_series,
+                producing=producing,
+                references=references,
         ).items():
             json_paths[(label, variant_name)] = path
 
@@ -243,7 +256,7 @@ def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
 
     write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
                    small_test, series, n_jobs, data_path, use_reference,
-                   reference_series)
+                   producing, references)
 
     return json_paths
 
@@ -290,34 +303,48 @@ def describe_builds(builds):
 
 def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
                    small_test, series, n_jobs, data_path, use_reference=True,
-                   reference_series=None):
+                   producing=None, references=None):
     """Records what a figure of this benchmark may not be read without.
 
     The refinement is read back out of the resolved discretizations rather
     than restated, so that the metadata cannot disagree with what was run.
     """
 
-    stated = runner.reference_solution(benchmark, data_path, use_reference)
+    named = runner.reference_solution(benchmark, data_path, use_reference)
 
-    producing = reference_series or next((name for name in series if name), None)
-
-    makes_it = stated is None and producing is not None and producing in series
+    makes_it = named is None and producing is not None and producing in series
 
     tolerance = values_at(benchmark.baseline, TOLERANCE_PATH)
 
+    stated = {
+        name: runner.series_reference((references or {}).get(name), benchmark,
+                                      data_path)
+        for name in series
+    }
+
     def has_reference(variant_name):
-        if not makes_it:
-            return stated is not None
-        return variant_name != producing
+        if stated[variant_name] is not None:
+            return True
+        if makes_it:
+            return variant_name != producing
+        return named is not None
 
     def describe_reference(variant_name):
-        if not makes_it:
-            return (str(benchmark.reference) if use_reference
-                    else 'finest level of this series')
-        beyond = ', one level beyond the compared ones'
-        return ('its own level beyond the compared ones'
-                if variant_name == producing
-                else 'finest level of series ' + producing + beyond)
+        if stated[variant_name] is not None:
+            declared = (references or {})[variant_name]
+            if declared is True:
+                return str(benchmark.reference)
+            if callable(declared):
+                return ('stated by this series: '
+                        + getattr(declared, '__name__', 'a lookup'))
+            return str(declared)
+        if makes_it:
+            beyond = ', one level beyond the compared ones'
+            return ('its own level beyond the compared ones'
+                    if variant_name == producing
+                    else 'finest level of series ' + producing + beyond)
+        return (str(benchmark.reference) if use_reference
+                else 'finest level of this series')
 
     def axes_of(variant_name, variant):
         return runner.refinement_axes(benchmark, runner.resolved_levels(
@@ -523,7 +550,8 @@ def test_performance_benchmark(
                 n_jobs=benchmark_n_jobs,
                 data_path=reference_data_path,
                 use_reference=selected_study.use_reference,
-                reference_series=selected_study.reference_series,
+                producing=selected_study.producing_series(series),
+                references=selected_study.references,
             )
 
             plot_benchmark(benchmark.name, json_paths, output_path)

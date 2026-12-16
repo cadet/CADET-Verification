@@ -48,6 +48,17 @@ class Study:
         error. Such a study sets this to False, upon which every series takes
         its own finest level as its reference and so reports its own
         discretization error, at the cost of that level.
+    references : Mapping
+        The reference of a series, for the series that have one. A study whose
+        series vary the model is a study of several models, and a stored
+        solution solves one of them, so a reference belongs to a series rather
+        than to all of them. Stated as ``True``, taking the reference the
+        benchmark names, as a path under the data directory, or as a callable
+        of the benchmark and that directory, which is what a selection needs
+        whose settings do not all hand their reference to the same series. A
+        series that states none, and a callable that resolves to None, have
+        theirs computed from the run itself, which is the default: a reference
+        is something a study may have, not something it needs.
     reference_series : str or None
         The series that makes the reference, where one has to be made: a
         benchmark that names none, or a study whose series the one it names
@@ -67,6 +78,7 @@ class Study:
     select: Callable[..., Sequence[str]]
     variants: Mapping[str, Any] = field(default_factory=dict)
     use_reference: bool = True
+    references: Mapping[str, Any] = field(default_factory=dict)
     reference_series: Optional[str] = None
     description: str = ''
 
@@ -96,13 +108,38 @@ class Study:
                     + " is not a function of the discretization"
                 )
 
-        if (self.reference_series is not None
-                and self.reference_series not in self.variants):
-            raise ValueError(
-                "Study " + self.name + " makes its reference with "
-                + repr(self.reference_series) + ", which is not one of its "
-                "series; available: " + ", ".join(self.variants)
-            )
+        for variant_name, stated in self.references.items():
+
+            if variant_name not in self.variants:
+                raise ValueError(
+                    "Study " + self.name + " states a reference for "
+                    + repr(variant_name) + ", which is not one of its series; "
+                    "available: " + ", ".join(self.variants)
+                )
+
+            if not (stated is True or callable(stated)
+                    or isinstance(stated, str)):
+                raise ValueError(
+                    "The reference of series " + variant_name + " of study "
+                    + self.name + " is neither a path, a callable, nor True "
+                    "for the one the benchmark names, got " + repr(stated)
+                )
+
+        if self.reference_series is not None:
+
+            if self.reference_series not in self.variants:
+                raise ValueError(
+                    "Study " + self.name + " makes its reference with "
+                    + repr(self.reference_series) + ", which is not one of its "
+                    "series; available: " + ", ".join(self.variants)
+                )
+
+            if self.reference_series in self.references:
+                raise ValueError(
+                    "Study " + self.name + " states a reference for "
+                    + repr(self.reference_series) + " and has it make one; a "
+                    "series cannot be both"
+                )
 
     def benchmark_names(self, small_test=False):
         """The benchmarks this study measures, in reporting order.
@@ -113,18 +150,25 @@ class Study:
 
         return list(self.select(small_test))
 
+    def reference_of(self, variant_name):
+        """What a series states it is measured against, None where it is computed."""
+
+        return self.references.get(variant_name)
+
     def producing_series(self, series):
         """Which of @p series makes the reference, where one has to be made.
 
-        The series the study names, or the first of the run. A run of one
-        series makes its own reference, which is what it did before any of
-        this and still the only thing it can do.
+        The series the study names, or else the first of the run that does not
+        state a reference of its own, since a series that has one does not make
+        another. A run of one series makes its own reference, which is what it
+        did before any of this and still the only thing it can do.
         """
 
         if self.reference_series is not None:
             return self.reference_series
 
-        return next((name for name in series if name), None)
+        return next((name for name in series
+                     if name and name not in self.references), None)
 
     def variant_names(self):
         """Every compared series of this study."""

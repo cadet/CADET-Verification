@@ -22,6 +22,7 @@ from src.benchmark.runner import (
     resolved_levels,
     self_reference_name,
     sensitivity_names,
+    series_reference,
     spare_level,
     simulation,
 )
@@ -377,3 +378,30 @@ def test_a_series_on_the_configuration_does_not_touch_the_discretization():
     variant = on_configuration(scale({'model/unit_001/adsorption/LIN_KD': 100}))
 
     assert resolved_levels(make(), variant=variant) == resolved_levels(make())
+
+
+def test_a_series_without_a_reference_has_it_computed():
+
+    assert series_reference(None, make()) is None
+
+
+def test_a_series_can_take_the_reference_its_benchmark_names(tmp_path):
+
+    benchmark = make(reference=lambda data_path: 'stored')
+
+    assert series_reference(True, benchmark, str(tmp_path)) == 'stored'
+
+
+def test_a_series_reference_is_looked_up_per_benchmark(tmp_path):
+    """Which series a stored solution solves is a question of the setting."""
+
+    seen = []
+
+    def look_up(benchmark, data_path):
+        seen.append((benchmark.name, data_path))
+        return 'resolved' if benchmark.name.startswith('GRM') else None
+
+    assert series_reference(look_up, make(), str(tmp_path)) == 'resolved'
+    assert series_reference(look_up, make(name='LRM_x'), str(tmp_path)) is None
+    assert seen == [('GRM_dynLin_1comp_benchmark1', str(tmp_path)),
+                    ('LRM_x', str(tmp_path))]

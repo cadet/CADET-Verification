@@ -121,6 +121,12 @@ Such a study also has to say what it is compared against. The default, `use_refe
 
 Where a reference has to be made — a benchmark that names none, or a study whose series the one it names does not solve — **one** series makes it and all of them are measured against it. That series runs one level beyond the ones it reports and takes that level as the reference, so it is finer than every level any series reports and the series of a benchmark stay comparable to each other rather than each to a reference of its own. `reference_series` names it and then leads every run of the study; left unset the first series of the run makes it, which is what a study whose series are one model discretized differently wants, since all of them converge to the same solution.
 
+A series may also state a reference of its own, in `references`. A study whose series vary the model is a study of several models, and a stored solution solves one of them — and *which* series it solves is a question of the setting, not of the study: in `binding_kinetics` the CASEMA solution of a linear setting is its dynamic series at the declared rates, while the stored Langmuir solution is its rapid equilibrium series. A reference is therefore stated as `True`, taking the one the benchmark names, as a path under `data/`, or as a callable of the benchmark and that directory, which returns `None` where the setting hands its reference to another series. Stating none, which is the default, has the reference computed from the run itself.
+
+Mind what that mixes. A series measured against an exact solution of its own model reports its discretization error; one measured against another series' finest level reports its distance to that model. Both are useful and they are not the same quantity, so a figure should be one or the other.
+
+A study whose series are models of one another names the `reference_series` its figure is about. Its own curve is then its discretization error and every other curve is a distance to the model that series solves, which stops falling once the two solve the same problem — which is what tells you whether comparing their compute times means anything.
+
 A study is never run by the CI. `benchmark.yml` is dispatch only and a study costs hours; registering one makes it dispatchable and nothing more.
 
 ## Running it locally

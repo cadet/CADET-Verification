@@ -203,3 +203,48 @@ def test_the_series_that_makes_the_reference_has_to_be_one_of_them():
 
     with pytest.raises(ValueError, match='not one of its'):
         compared_study(reference_series='rapid')
+
+
+def test_a_series_can_state_the_reference_it_is_measured_against():
+
+    def look_up(benchmark, data_path):
+        return None
+
+    selected = compared_study(use_reference=False,
+                              references={'dyn': True, 'req': look_up})
+
+    assert selected.reference_of('dyn') is True
+    assert selected.reference_of('req') is look_up
+
+
+def test_a_series_that_states_none_has_its_reference_computed():
+    """A reference is something a study may have, not something it needs."""
+
+    assert compared_study().reference_of('dyn') is None
+    assert compared_study(references={'req': True}).reference_of('dyn') is None
+
+
+def test_a_series_that_states_a_reference_does_not_make_one():
+    """It has one, so the next series of the run makes the shared one."""
+
+    selected = compared_study(references={'req': True})
+
+    assert selected.producing_series(selected.series()) == 'dyn'
+
+
+def test_a_stated_reference_has_to_belong_to_a_series():
+
+    with pytest.raises(ValueError, match='not one of its series'):
+        compared_study(references={'rapid': True})
+
+
+def test_a_stated_reference_has_to_be_one_of_the_three_forms():
+
+    with pytest.raises(ValueError, match='neither a path, a callable'):
+        compared_study(references={'dyn': 3})
+
+
+def test_the_series_that_makes_the_reference_cannot_also_state_one():
+
+    with pytest.raises(ValueError, match='cannot be both'):
+        compared_study(reference_series='req', references={'req': True})

@@ -178,6 +178,35 @@ def reference_solution(benchmark, data_path=None, use_reference=True):
     return convergence.get_solution(str(Path(data_path) / benchmark.reference))
 
 
+def series_reference(stated, benchmark, data_path=None):
+    """The reference a compared series states, loaded.
+
+    A series of a study that varies the model is a model of its own, and a
+    stored solution solves one model, so which solution a series has is a
+    question the benchmark answers rather than the series: the reference of one
+    setting may solve the first series and the reference of the next the
+    second. A callable is therefore handed the benchmark as well as the data
+    directory, where a benchmark's own already knows which one it belongs to.
+
+    ``True`` takes the reference the benchmark states, a string takes a path
+    under the data directory, and None, including a callable that resolves to
+    None, leaves the reference to be computed from the run itself.
+    """
+
+    if stated is None or stated is False:
+        return None
+
+    data_path = data_path or DATA_PATH
+
+    if stated is True:
+        return reference_solution(benchmark, data_path)
+
+    if callable(stated):
+        return stated(benchmark, data_path)
+
+    return convergence.get_solution(str(Path(data_path) / stated))
+
+
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   variant_name='', small_test=False, disambiguate=False,
                   n_jobs=-1, rerun_sims=True, data_path=None,
