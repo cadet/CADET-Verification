@@ -3,10 +3,14 @@ import copy
 import pytest
 
 from src.benchmark.discretization import (
+    applies_to_configuration,
+    chain,
     combine,
     dyadic,
+    on_configuration,
     override,
     resolve,
+    scale,
     sequence,
     set_in,
     update_in,
@@ -326,3 +330,81 @@ def test_resolving_without_a_refinement_copies_the_baseline():
 
     assert resolved == original
     assert resolved is not original
+
+
+def test_a_series_scales_what_is_already_there():
+
+    variant = scale({'model/unit_001/discretization/NELEM': 4})
+    resolved = variant(baseline())
+
+    assert values_at(resolved, 'model/unit_001/discretization/NELEM') == [32]
+
+
+def test_scaling_reaches_every_entry_of_a_sequence():
+
+    tree = {'adsorption': {'LIN_KA': [1.0, 2.5], 'LIN_KD': 0.5}}
+    resolved = scale({'adsorption/LIN_KA': 10, 'adsorption/LIN_KD': 10})(tree)
+
+    assert resolved['adsorption']['LIN_KA'] == pytest.approx([10.0, 25.0])
+    assert resolved['adsorption']['LIN_KD'] == pytest.approx(5.0)
+    assert tree['adsorption']['LIN_KA'] == [1.0, 2.5]
+
+
+def test_scaling_passes_over_what_a_setting_does_not_have():
+    """One sweep runs over binding models that name their rates differently."""
+
+    tree = {'adsorption': {'LIN_KA': 2.0}}
+
+    assert scale({'adsorption/SMA_KA': 10})(tree) == tree
+
+    with pytest.raises(KeyError, match='SMA_KA'):
+        scale({'adsorption/SMA_KA': 10}, required=True)(tree)
+
+
+def test_scaling_refuses_what_is_not_a_number():
+
+    with pytest.raises(ValueError, match='Band'):
+        scale({'model/unit_001/discretization/LINEAR_SOLVER': 10})(baseline())
+
+
+def test_a_series_on_the_configuration_is_left_out_of_the_discretization():
+    """It reads what the model declares, which a baseline does not carry."""
+
+    variant = on_configuration(
+        override({'model/unit_*/discretization/LINEAR_SOLVER': 'SparseLU'}))
+
+    assert applies_to_configuration(variant)
+    assert resolve(baseline(), variant=variant) == baseline()
+    assert values_at(variant(baseline()),
+                     'model/unit_*/discretization/LINEAR_SOLVER') \
+        == ['SparseLU', 'SparseLU']
+
+
+def test_a_plain_series_still_reaches_the_discretization():
+
+    variant = override({'model/unit_*/discretization/LINEAR_SOLVER': 'SparseLU'})
+
+    assert not applies_to_configuration(variant)
+    assert values_at(resolve(baseline(), variant=variant),
+                     'model/unit_*/discretization/LINEAR_SOLVER') \
+        == ['SparseLU', 'SparseLU']
+
+
+def test_a_chain_applies_its_steps_in_order():
+
+    variant = chain(override({'model/unit_001/discretization/NELEM': 10}),
+                    scale({'model/unit_001/discretization/NELEM': 3}))
+
+    assert values_at(variant(baseline()),
+                     'model/unit_001/discretization/NELEM') == [30]
+
+
+def test_a_chain_with_one_step_on_the_configuration_is_one_on_it():
+    """The steps of a series are applied together or not at all."""
+
+    variant = chain(override({'model/unit_001/discretization/NELEM': 10}),
+                    on_configuration(
+                        scale({'model/unit_001/discretization/NELEM': 3})))
+
+    assert applies_to_configuration(variant)
+    assert resolve(baseline(), variant=variant) == baseline()

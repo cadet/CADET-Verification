@@ -20,7 +20,7 @@ from joblib import Parallel, delayed
 
 import src.bench_func as bench_func
 import src.utility.convergence as convergence
-from src.benchmark.discretization import resolve
+from src.benchmark.discretization import applies_to_configuration, resolve
 from src.benchmark.model import build
 from src.benchmark.naming import (
     discretization_axes,
@@ -60,7 +60,7 @@ def resolved_levels(benchmark, small_test=False, variant=None,
 
 def simulation(benchmark, discretization, output_path, variant_name='',
                disambiguate=False, save=True, cadet_path=None,
-               include_sens=None):
+               include_sens=None, variant=None):
     """The Cadet object of one level, saved under its own name.
 
     The installation is named here rather than left to be found on the PATH,
@@ -68,9 +68,16 @@ def simulation(benchmark, discretization, output_path, variant_name='',
     should be the one that runs it. ``include_sens`` of None takes what the
     benchmark declares; a run that switches the sensitivities of all of its
     settings on at once states it instead.
+
+    A series stated on the configuration is applied here, once the model has
+    declared what it declares, rather than in the resolved discretization it
+    could not have been read from.
     """
 
     config = build(benchmark.model, discretization, **dict(benchmark.model_kwargs))
+
+    if variant is not None and applies_to_configuration(variant):
+        config = dict(config, input=variant(config['input']))
 
     if include_sens is None:
         include_sens = benchmark.include_sens
@@ -243,7 +250,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     models = [simulation(benchmark, resolved, output_path, variant_name,
                          disambiguate, save=rerun_sims, cadet_path=cadet_path,
-                         include_sens=include_sens)
+                         include_sens=include_sens, variant=variant)
               for resolved in discretizations]
 
     names = [model.filename for model in models]
@@ -388,7 +395,8 @@ def compared_simulations(benchmark, output_path, small_test=False,
 
     names = [
         simulation(benchmark, resolved, output_path, variant_name,
-                   disambiguate, save=False, cadet_path=cadet_path).filename
+                   disambiguate, save=False, cadet_path=cadet_path,
+                   variant=variant).filename
         for resolved in resolved_levels(
             benchmark, small_test, variant, full_refinement,
             has_reference=reference is not None, extra_levels=extra_levels)

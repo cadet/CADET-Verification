@@ -22,6 +22,10 @@ that quietly measures something else. The exception is a series that picks an
 option: it writes its choice whether or not the baseline states it, and, where
 what it varies lives outside the discretization altogether, brings the groups
 it writes into along. Both are stated per series, see :func:`set_in`.
+
+A series that varies what the *model* declares, rather than what the baseline
+states, is stated on the built configuration instead and addressed by the same
+paths, see :func:`on_configuration`.
 """
 
 import copy
@@ -196,7 +200,7 @@ def resolve(baseline, refine=None, level=0, variant=None):
     if refine is not None:
         resolved = refine(resolved, level)
 
-    if variant is not None:
+    if variant is not None and not applies_to_configuration(variant):
         resolved = variant(resolved)
 
     return resolved
@@ -265,6 +269,100 @@ def override(paths, required=True, create=False, create_groups=False):
         for path, value in paths.items():
             resolved = set_in(resolved, path, value, required=required,
                               create=create, create_groups=create_groups)
+        return resolved
+
+    return variant
+
+
+def on_configuration(variant):
+    """Marks a series as stated on the built configuration.
+
+    A series is ordinarily a function of the discretization, applied before the
+    model is built, which is all a series picking a numerical option needs. One
+    that varies what the model declares has to be applied after it: the
+    discretization carries no rate constant to scale and no binding to switch,
+    so a series that reads one can only read it there. Marked, a series is
+    skipped by :func:`resolve` and applied to the configuration's input group,
+    which is rooted the same way and so takes the same paths.
+
+    The two are not interchangeable. A value written before the model is built
+    is one the model can still read and derive from; one written after is the
+    last word. A series that only writes should say so the narrower way and
+    stay on the discretization.
+    """
+
+    variant.on_configuration = True
+
+    return variant
+
+
+def applies_to_configuration(variant):
+    """Whether @p variant is stated on the configuration, not the discretization."""
+
+    return bool(getattr(variant, 'on_configuration', False))
+
+
+def chain(*variants):
+    """Applies the steps of one compared series in order.
+
+    A series that states more than one thing, such as a binding treatment and
+    the rates it runs at, is the composition of the steps stating them. A chain
+    with one step on the configuration is one on the configuration, since the
+    steps of a series are applied together or not at all.
+    """
+
+    def variant(tree):
+        resolved = tree
+        for step in variants:
+            resolved = step(resolved)
+        return resolved
+
+    if any(applies_to_configuration(step) for step in variants):
+        return on_configuration(variant)
+
+    return variant
+
+
+def _scaled(value, factor):
+    """@p value multiplied by @p factor, entry by entry where it is a sequence."""
+
+    if isinstance(value, (list, tuple)):
+        return type(value)(_scaled(entry, factor) for entry in value)
+
+    if value is None or isinstance(value, (bool, str, bytes)):
+        raise ValueError(
+            "A series can only scale a number or a sequence of them, got "
+            + repr(value)
+        )
+
+    return value * factor
+
+
+def scale(factors, required=False):
+    """A compared series that multiplies what is there, stated as a factor per path.
+
+    A sweep over a rate constant keeps the value its setting declares and the
+    equilibrium that value describes: an association and a dissociation rate
+    scaled together leave their ratio, and so the isotherm, alone. That reads
+    the value before it writes it, which is why this belongs on the
+    configuration, see :func:`on_configuration`.
+
+    A path that matches nothing is not an error here, unlike everywhere else: a
+    series runs over settings whose binding models name their rates differently,
+    and a name a setting does not use simply does not apply to it. State
+    ``required`` where every setting is meant to carry the path.
+    """
+
+    def variant(tree):
+
+        resolved = tree
+
+        for path, factor in factors.items():
+            resolved = update_in(
+                resolved, path,
+                lambda value, factor=factor: _scaled(value, factor),
+                required=required)
+
         return resolved
 
     return variant

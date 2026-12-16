@@ -5,7 +5,14 @@ import pytest
 from cadet import Cadet
 
 from src.benchmark import Benchmark
-from src.benchmark.discretization import combine, dyadic, override, values_at
+from src.benchmark.discretization import (
+    combine,
+    dyadic,
+    on_configuration,
+    override,
+    scale,
+    values_at,
+)
 from src.benchmark.runner import (
     compared_simulations,
     convergence_name,
@@ -75,6 +82,15 @@ def configuration(**kwargs):
             'sensitivity': {'NSENS': 1},
         },
     }
+
+
+def with_binding(**kwargs):
+
+    config = configuration(**kwargs)
+    config['input']['model']['unit_001']['adsorption'] = {
+        'is_kinetic': 1, 'LIN_KA': 3.55, 'LIN_KD': 0.5}
+
+    return config
 
 
 def make(**overrides):
@@ -336,3 +352,28 @@ def test_a_series_names_the_level_it_makes_its_reference_out_of(
     assert 'Z128' in name
     assert name not in [os.path.basename(entry) for entry in compared]
     assert len(compared) == benchmark.n_levels
+
+
+def test_a_series_on_the_configuration_reaches_what_the_model_declares(
+        tmp_path, cadet_path):
+    """It is applied after the build, which is the only place the rates are."""
+
+    benchmark = make(model=types.SimpleNamespace(get_model=with_binding))
+    resolved = resolved_levels(benchmark)[0]
+
+    variant = on_configuration(scale({'model/unit_001/adsorption/LIN_KD': 100}))
+
+    model = simulation(benchmark, resolved, tmp_path, save=False,
+                       cadet_path=cadet_path, variant=variant)
+
+    assert values_at(model.root.input, 'model/unit_001/adsorption/LIN_KD') \
+        == pytest.approx([50.0])
+    assert values_at(model.root.input, 'model/unit_001/adsorption/LIN_KA') \
+        == [3.55]
+
+
+def test_a_series_on_the_configuration_does_not_touch_the_discretization():
+
+    variant = on_configuration(scale({'model/unit_001/adsorption/LIN_KD': 100}))
+
+    assert resolved_levels(make(), variant=variant) == resolved_levels(make())
