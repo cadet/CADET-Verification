@@ -1,60 +1,91 @@
 # -*- coding: utf-8 -*-
 """The binding kinetics performance study, as a study definition.
 
-Measures what each binding treatment costs to reach a given accuracy, over the
-1D column chromatography benchmarks, in rapid equilibrium and in dynamic
-binding.
+Measures what a binding treatment costs to reach a given accuracy, over the 1D
+column chromatography benchmarks, in rapid equilibrium and in dynamic binding
+at a sweep of rates.
 
 IS_KINETIC picks the treatment of every binding of a setting. Set, the bound
-states follow an ordinary differential equation of their own and the system
-grows by them; cleared, they are in equilibrium with the liquid phase at every
-instant, which states them algebraically and makes the system a differential
-algebraic one of the same size. What that trades is a larger system against a
-harder one, which is why it is a question of cost rather than of accuracy, and
-why nothing numerical differs between the two series: the same spatial
+states follow an ordinary differential equation of their own; cleared, they are
+in equilibrium with the liquid phase at every instant, which states them
+algebraically and makes the system a differential algebraic one of the same
+size. What that trades is a stiff system against a harder one, and the trade
+only exists where the kinetics are fast: a binding that relaxes slowly against
+the residence time is simply a different model from its equilibrium, and the
+two are then not two ways of solving one problem but two problems.
+
+Which is why the rate is swept rather than taken as declared. A setting's rates
+are what its case study calls for, from an SMA desorption of 1000/s, fast
+enough that its kinetic form already is its equilibrium, down to a linear
+binding of 0.1/s, slow enough that the two have little to do with each other.
+One factor therefore says nothing about all of them, and the sweep brackets the
+rate at which each setting's two treatments meet instead of guessing it: the
+association and the dissociation rate are scaled together, which leaves their
+ratio, and so the isotherm and the equilibrium solution, untouched. Rapid
+equilibrium reads nothing but that ratio, so it is one series for the whole
+sweep rather than one per factor.
+
+The series are measured against the finest level of the rapid equilibrium
+series, see reference_series below. Read down a figure, each dynamic series
+falls until it reaches how far its rates are from equilibrium and then flattens
+out; the factor whose curve still tracks the rapid equilibrium one at the
+finest grid is the one at which the two solve the same problem, and only from
+there is the compute time of the two a comparison rather than a coincidence.
+
+Nothing numerical differs between the series: the same spatial
 discretizations, the same refinement and the same time integration tolerances.
+Every series writes both the treatment and the rates, so neither relies on what
+a setting happens to declare and both keep measuring the same thing if one of
+them is ever changed. They are stated on the built configuration, since a rate
+is scaled from the value the model declares and a discretization carries no
+such value, see src.benchmark.discretization.on_configuration.
 
-Both series write the field, so neither relies on what a setting happens to
-declare and both keep measuring the same thing if one of them is ever changed.
-The field is written into a group the baseline does not state, since the
-binding is part of the model rather than of its discretization, hence
-create_groups, see src.benchmark.discretization.set_in.
-
-The series are compared against their own finest level rather than against the
-reference solutions the benchmarks name, see use_reference below.
-
-Both spatial methods are one study, since both compare the same two series.
-The methods of a setting are separate benchmarks and so separate jobs, which a
+Both spatial methods are one study, since both compare the same series. The
+methods of a setting are separate benchmarks and so separate jobs, which a
 study does not decide; the benchmark selection of a run does.
 """
 
-from src.benchmark.discretization import override
+from src.benchmark.discretization import chain, on_configuration, override, scale
 from src.benchmark.settings import col1d_binding
 from src.benchmark.settings import col1d_lin_1comp
 from src.benchmark.settings import radcol1d_lin_1comp
 from src.benchmark.study import Study, register
 
 
-# Every setting of this study has the one particle type, whose binding the
-# unit it belongs to is reached through; the baselines state one column unit.
-KINETIC = 'model/unit_*/particle_type_000/adsorption/IS_KINETIC'
+ADSORPTION = 'model/unit_*/particle_type_*/adsorption/'
+
+KINETIC = ADSORPTION + 'IS_KINETIC'
+
+# Every binding model of these settings names its rates this way, and a
+# particle type that binds nothing has no adsorption group for either path to
+# reach, which is how a setting of several types keeps the one type that does
+# not bind.
+RATES = [ADSORPTION + '*_KA', ADSORPTION + '*_KD']
 
 
-SERIES = {
-    'reqBnd': override({KINETIC: 0}, create_groups=True),
-    'dynBnd': override({KINETIC: 1}, create_groups=True),
-}
+# Two decades apart and four of them, which brackets every setting of the study
+# from well inside its kinetic regime to well inside its equilibrium one: the
+# slowest binding here is two decades under the residence time and the fastest
+# four decades over it. A run that has found where a setting's curves meet
+# narrows this; a sweep that starts out narrow finds nothing to narrow.
+FACTORS = {'1e-2': 1e-2, '1e0': 1e0, '1e2': 1e2, '1e4': 1e4}
+
+
+def dynamic(factor):
+    """Dynamic binding at @p factor times the rates the setting declares."""
+
+    return on_configuration(
+        chain(override({KINETIC: 1}, create=True),
+              scale({path: factor for path in RATES})))
+
+
+SERIES = dict(
+    {'reqBnd': on_configuration(override({KINETIC: 0}, create=True))},
+    **{'dynBnd' + name: dynamic(factor) for name, factor in FACTORS.items()}
+)
 
 
 METHODS = ['DG', 'FV']
-
-
-# The several particle type setting is deliberately left out, under either of
-# the names it runs under. Its point is a mix of treatments, one bound state
-# kinetic and the others in equilibrium, with one type that has no binding at
-# all, so a study that puts every type on the same treatment no longer runs
-# that setting.
-EXCLUDED = 'parTypeLin'
 
 
 def benchmarks(small_test=False):
@@ -67,19 +98,22 @@ def benchmarks(small_test=False):
                   + col1d_binding.registered_names(method, small_test=small_test)
                   + radcol1d_lin_1comp.registered_names(method))
 
-    return [name for name in names if EXCLUDED not in name]
+    return names
 
 
 STUDY = register(Study(
     name='binding_kinetics',
     select=benchmarks,
     variants=SERIES,
-    # A stored reference is a solution of one binding treatment, so the other
-    # series measured against it would report the difference between the two
-    # treatments rather than its own discretization error. Each series takes
-    # its own finest level instead, which costs that level and leaves what the
-    # study is about: the error of a treatment against what it converges to.
+    # A stored reference solves one model at one set of rates, so every series
+    # but the one it was made for would report the distance to that model
+    # rather than its own discretization error.
     use_reference=False,
-    description='rapid equilibrium binding against dynamic binding, over the '
-                'chromatography benchmarks',
+    # Which is what the sweep wants of the others, measured against the model
+    # they are approaching rather than against the one each of them solves:
+    # a series measured against itself converges beautifully to a solution the
+    # study is not asking about.
+    reference_series='reqBnd',
+    description='rapid equilibrium binding against dynamic binding over a '
+                'sweep of rates, on the chromatography benchmarks',
 ))
