@@ -37,6 +37,17 @@ class Study:
         The compared series, by name, each a
         :data:`~src.benchmark.definition.Variant`. A study that compares
         nothing leaves this empty and measures every benchmark once.
+    use_reference : bool
+        Whether the series are compared against the reference solution their
+        benchmarks name. A stored reference is a solution of one model, so a
+        study whose series are the same model discretized differently keeps it
+        and measures all of them against the one solution, which is the
+        default. A study whose series change the model itself cannot: compared
+        against a solution of the other model, a series would report the
+        difference between the two models rather than its own discretization
+        error. Such a study sets this to False, upon which every series takes
+        its own finest level as its reference and so reports its own
+        discretization error, at the cost of that level.
     description : str
         What the study measures, reported where it is listed.
     """
@@ -44,6 +55,7 @@ class Study:
     name: str
     select: Callable[..., Sequence[str]]
     variants: Mapping[str, Any] = field(default_factory=dict)
+    use_reference: bool = True
     description: str = ''
 
     def __post_init__(self):

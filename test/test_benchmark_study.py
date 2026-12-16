@@ -83,6 +83,13 @@ def test_a_study_without_series_runs_one_nameless_one():
     assert Study(name='plain', select=lambda small: []).series() == {'': None}
 
 
+def test_a_study_keeps_the_stated_reference_unless_it_says_otherwise():
+    """Only a study whose series change the model itself may drop it."""
+
+    assert Study(name='plain', select=lambda small: []).use_reference is True
+    assert study.get('linear_solver_dg').use_reference is True
+
+
 @pytest.mark.parametrize('name, expected', [
     ('eigenLU', {'LINEAR_SOLVER': 'SparseLU'}),
     ('blockElim', {'LINEAR_SOLVER': 'Band'}),

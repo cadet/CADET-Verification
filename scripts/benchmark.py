@@ -114,7 +114,7 @@ def parse_builds(selection):
 # %% Run
 
 def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
-              n_jobs=1, data_path=None):
+              n_jobs=1, data_path=None, use_reference=True):
     """Measures every series of one benchmark with one build.
 
     The simulations run serially unless asked otherwise, because simulations
@@ -138,6 +138,7 @@ def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
             n_jobs=n_jobs,
             rerun_sims=rerun_sims,
             data_path=data_path,
+            use_reference=use_reference,
         )
 
     json_paths = {}
@@ -164,7 +165,7 @@ def run_build(benchmark, output_path, cadet_path, n_reruns, small_test, series,
 
 def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
                   small_test, series, delete_h5_files=True, n_jobs=1,
-                  data_path=None):
+                  data_path=None, use_reference=True):
     """Measures every series of one benchmark with every build.
 
     Each build writes into its own directory, so that builds do not overwrite each
@@ -191,6 +192,7 @@ def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
                 series=series,
                 n_jobs=n_jobs,
                 data_path=data_path,
+                use_reference=use_reference,
         ).items():
             json_paths[(label, variant_name)] = path
 
@@ -198,7 +200,7 @@ def run_benchmark(benchmark, output_path, builds, versions, n_reruns,
             convergence.delete_h5_files(str(Path(output_path) / label))
 
     write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
-                   small_test, series, n_jobs, data_path)
+                   small_test, series, n_jobs, data_path, use_reference)
 
     return json_paths
 
@@ -244,14 +246,14 @@ def describe_builds(builds):
 
 
 def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
-                   small_test, series, n_jobs, data_path):
+                   small_test, series, n_jobs, data_path, use_reference=True):
     """Records what a figure of this benchmark may not be read without.
 
     The refinement is read back out of the resolved discretizations rather
     than restated, so that the metadata cannot disagree with what was run.
     """
 
-    reference = runner.reference_solution(benchmark, data_path)
+    reference = runner.reference_solution(benchmark, data_path, use_reference)
 
     tolerance = values_at(benchmark.baseline, TOLERANCE_PATH)
 
@@ -274,7 +276,8 @@ def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
                 'convergence_file': str(
                     Path(path).relative_to(output_path)),
                 'idas_abstol': tolerance[0] if tolerance else None,
-                'reference': str(benchmark.reference),
+                'reference': (str(benchmark.reference) if use_reference
+                              else 'finest level of this series'),
                 'ax_methods': resolved[variant_name]['ax'][0],
                 'ax_discs': resolved[variant_name]['ax'][1],
                 'par_methods': resolved[variant_name]['par'][0],
@@ -454,6 +457,7 @@ def test_performance_benchmark(
                 delete_h5_files=delete_h5_files,
                 n_jobs=benchmark_n_jobs,
                 data_path=reference_data_path,
+                use_reference=selected_study.use_reference,
             )
 
             plot_benchmark(benchmark.name, json_paths, output_path)

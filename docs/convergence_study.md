@@ -115,6 +115,8 @@ register(Study(
 
 A series writes its choice with `create=True` even where the baseline leaves it to the simulator's default, so that it keeps measuring the same thing if that default ever moves. A series that varies something outside the discretization — the binding mode of a setting, say, which lives in the model and so is not in the baseline — writes it with `create_groups=True` instead, which brings the groups it is written into along. Prefer `create`: a missing group is otherwise an error, which is what keeps a mistyped unit from quietly running a benchmark that measures something else.
 
+Such a study also has to say what it is compared against. The default, `use_reference=True`, measures every series against the reference solution the benchmark names, which is what makes series comparable when they are one model discretized differently. A series that changes the model itself cannot use it: against a solution of the other model it would report the difference between the two models rather than its own discretization error. It sets `use_reference=False`, upon which every series takes its own finest level as its reference, at the cost of that level.
+
 A study is never run by the CI. `benchmark.yml` is dispatch only and a study costs hours; registering one makes it dispatchable and nothing more.
 
 ## Running it locally
