@@ -137,6 +137,61 @@ def test_creating_needs_the_group_it_writes_into_and_a_plain_key():
                'SparseLU', create=True)
 
 
+def test_creating_groups_brings_the_groups_of_the_path_along():
+
+    updated = set_in(baseline(),
+                     'model/unit_*/particle_type_000/adsorption/IS_KINETIC',
+                     0, create_groups=True)
+
+    assert values_at(
+        updated, 'model/unit_*/particle_type_000/adsorption/IS_KINETIC') == [0, 0]
+
+    # The group that was there keeps what it holds
+    assert values_at(
+        updated, 'model/unit_001/particle_type_000/discretization/PAR_NELEM') == [1]
+
+    # and only the groups the path names are created
+    assert 'adsorption' not in updated['model']['unit_001']['particle_type_001']
+
+
+def test_creating_groups_still_cannot_invent_a_name_for_a_wildcard():
+
+    updated = set_in(baseline(), 'model/unit_003/discretization/NELEM', 2,
+                     create_groups=True)
+
+    assert values_at(updated, 'model/unit_003/discretization/NELEM') == [2]
+
+    with pytest.raises(KeyError, match='particle_type_'):
+        set_in(baseline(), 'model/unit_002/particle_type_*/adsorption/IS_KINETIC',
+               0, create_groups=True)
+
+
+def test_creating_groups_refuses_to_walk_through_a_value():
+
+    with pytest.raises(ValueError, match='needs to be a group'):
+        set_in(baseline(), 'model/unit_001/discretization/NELEM/IS_KINETIC',
+               0, create_groups=True)
+
+
+def test_a_variant_can_write_an_option_outside_the_discretization():
+
+    variant = override(
+        {'model/unit_*/particle_type_000/adsorption/IS_KINETIC': 1},
+        create_groups=True)
+
+    resolved = resolve(baseline(), variant=variant)
+
+    assert values_at(
+        resolved,
+        'model/unit_*/particle_type_000/adsorption/IS_KINETIC') == [1, 1]
+
+    # create alone insists on the group, which is what keeps a typo an error
+    with pytest.raises(KeyError, match='adsorption'):
+        resolve(baseline(), variant=override(
+            {'model/unit_*/particle_type_000/adsorption/IS_KINETIC': 1},
+            create=True))
+
+
 def test_an_empty_path_is_rejected():
 
     with pytest.raises(ValueError, match='may not be empty'):

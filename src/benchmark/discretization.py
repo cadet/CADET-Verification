@@ -18,9 +18,10 @@ by path, with ``*`` matching every key of a group:
 
 A path that matches nothing is an error rather than a silent no-op, since the
 baseline is meant to be complete and a typo would otherwise run a benchmark
-that quietly measures something else. The one exception is a series that picks
-a numerical option: it writes its choice whether or not the baseline states it,
-see :func:`set_in`.
+that quietly measures something else. The exception is a series that picks an
+option: it writes its choice whether or not the baseline states it, and, where
+what it varies lives outside the discretization altogether, brings the groups
+it writes into along. Both are stated per series, see :func:`set_in`.
 """
 
 import copy
@@ -97,7 +98,44 @@ def update_in(discretization, path, function, required=True):
     return updated
 
 
-def set_in(discretization, path, value, required=True, create=False):
+def _created_containers(tree, segments, path):
+    """Every group the path selects, creating the ones it names and misses.
+
+    A wildcard selects what is there and nothing more, since there is no name
+    to invent for a pattern. A path therefore has to reach the part of the tree
+    that varies between settings, such as the unit, by a pattern, and may only
+    create groups below it.
+    """
+
+    containers = [tree]
+
+    for segment in segments:
+
+        selected = []
+
+        for group in containers:
+
+            keys = _match(group, segment)
+
+            if not keys and '*' not in segment and '?' not in segment:
+                group[segment] = {}
+                keys = [segment]
+
+            for key in keys:
+                if not isinstance(group[key], dict):
+                    raise ValueError(
+                        "The discretization has a value at " + str(key)
+                        + ", which " + str(path) + " needs to be a group"
+                    )
+                selected.append(group[key])
+
+        containers = selected
+
+    return containers
+
+
+def set_in(discretization, path, value, required=True, create=False,
+           create_groups=False):
     """A copy of @p discretization with @p value set at every match.
 
     ``create`` writes the last segment into every group the rest of the path
@@ -105,9 +143,17 @@ def set_in(discretization, path, value, required=True, create=False):
     numerical option has to write it even where the baseline leaves it to the
     simulator's default, since a series that relied on that default would stop
     measuring the same thing the day it moved.
+
+    ``create_groups`` creates the groups of the path as well, which is what a
+    series needs that varies something the baseline does not mention at all,
+    such as the binding mode of a setting: the baseline states the
+    discretization, so the group the binding lives in is not in it. Without it
+    a missing group is an error, which is what keeps a mistyped unit from
+    quietly running a benchmark that measures something else, so this is the
+    narrower statement of the two and the one to reach for first.
     """
 
-    if not create:
+    if not create and not create_groups:
         return update_in(discretization, path, lambda _: value,
                          required=required)
 
@@ -119,7 +165,11 @@ def set_in(discretization, path, value, required=True, create=False):
         )
 
     updated = copy.deepcopy(discretization)
-    containers = _containers(updated, segments[:-1])
+
+    if create_groups:
+        containers = _created_containers(updated, segments[:-1], path)
+    else:
+        containers = _containers(updated, segments[:-1])
 
     if required and not containers:
         raise KeyError(
@@ -199,12 +249,14 @@ def combine(*steps):
 
 # %% Variants
 
-def override(paths, required=True, create=False):
+def override(paths, required=True, create=False, create_groups=False):
     """A compared series stated as values, for the cases where that is enough.
 
     Anything larger is an ordinary function of the discretization; this is the
     short form of the same thing. ``create`` writes a value the baseline does
-    not state, which is what a series comparing numerical options needs, see
+    not state, which is what a series comparing numerical options needs, and
+    ``create_groups`` brings the groups it is written into along, which is what
+    a series varying something outside the discretization needs. See
     :func:`set_in`.
     """
 
@@ -212,7 +264,7 @@ def override(paths, required=True, create=False):
         resolved = discretization
         for path, value in paths.items():
             resolved = set_in(resolved, path, value, required=required,
-                              create=create)
+                              create=create, create_groups=create_groups)
         return resolved
 
     return variant

@@ -113,6 +113,8 @@ register(Study(
 
 `select` takes the same `small_test` flag, so a study reduces the way the verification does.
 
+A series writes its choice with `create=True` even where the baseline leaves it to the simulator's default, so that it keeps measuring the same thing if that default ever moves. A series that varies something outside the discretization — the binding mode of a setting, say, which lives in the model and so is not in the baseline — writes it with `create_groups=True` instead, which brings the groups it is written into along. Prefer `create`: a missing group is otherwise an error, which is what keeps a mistyped unit from quietly running a benchmark that measures something else.
+
 A study is never run by the CI. `benchmark.yml` is dispatch only and a study costs hours; registering one makes it dispatchable and nothing more.
 
 ## Running it locally
