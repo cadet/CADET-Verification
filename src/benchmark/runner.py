@@ -32,14 +32,29 @@ from src.benchmark.naming import (
 DATA_PATH = str(Path(__file__).resolve().parent.parent.parent / 'data')
 
 
+def spare_level(benchmark):
+    """Levels a series adds to keep the reference it makes finer than its own.
+
+    A series that makes a reference out of its finest level hands the series it
+    serves a reference no finer than their finest level, where a discretization
+    error and the distance between two models cannot be told apart. One level
+    more puts it beyond every level any of them reports. A benchmark that
+    already affords that level when it references itself needs none.
+    """
+
+    return 0 if benchmark.extra_level_without_reference else 1
+
+
 def resolved_levels(benchmark, small_test=False, variant=None,
-                    full_refinement=False, has_reference=True):
+                    full_refinement=False, has_reference=True,
+                    extra_levels=0):
     """The discretization of every level of one compared series, coarsest first."""
 
     return [
         resolve(benchmark.baseline, benchmark.refine, level, variant)
         for level in range(
-            benchmark.levels(small_test, full_refinement, has_reference))
+            benchmark.levels(small_test, full_refinement, has_reference)
+            + extra_levels)
     ]
 
 
@@ -161,7 +176,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
                   n_jobs=-1, rerun_sims=True, data_path=None,
                   full_refinement=False, use_reference=True,
                   include_sens=None, reference=None, solution_unit=None,
-                  **kwargs):
+                  extra_levels=0, **kwargs):
     """Runs one compared series of @p benchmark and writes its convergence data.
 
     Parameters
@@ -200,6 +215,10 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     solution_unit : str or None
         The unit the solution is read at, where that is not the one the
         benchmark names.
+    extra_levels : int
+        Levels to run beyond the ones of the benchmark, for the series that
+        makes the reference the others are measured against, see
+        :func:`spare_level`.
 
     Returns
     -------
@@ -220,7 +239,7 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     discretizations = resolved_levels(
         benchmark, small_test, variant, full_refinement,
-        has_reference=reference is not None)
+        has_reference=reference is not None, extra_levels=extra_levels)
 
     models = [simulation(benchmark, resolved, output_path, variant_name,
                          disambiguate, save=rerun_sims, cadet_path=cadet_path,
@@ -355,25 +374,48 @@ def write_sensitivity_data(benchmark, config, output_path, result_path, group,
 def compared_simulations(benchmark, output_path, small_test=False,
                          variant=None, variant_name='', disambiguate=False,
                          data_path=None, use_reference=True,
-                         full_refinement=False):
+                         full_refinement=False, cadet_path=None,
+                         extra_levels=0):
     """The simulation files of the levels a run compares, coarsest first.
 
     Without running anything, for a script that goes back to the solutions a
-    run has written. A benchmark that makes its own reference spends its
-    finest level on it, which is not one of the compared ones.
+    run has written. A series that makes its own reference spends its finest
+    level on it, which is not one of the compared ones, and ``extra_levels``
+    is the level it ran beyond the ones it reports, see :func:`spare_level`.
     """
 
     reference = reference_solution(benchmark, data_path, use_reference)
 
     names = [
         simulation(benchmark, resolved, output_path, variant_name,
-                   disambiguate, save=False).filename
+                   disambiguate, save=False, cadet_path=cadet_path).filename
         for resolved in resolved_levels(
             benchmark, small_test, variant, full_refinement,
-            has_reference=reference is not None)
+            has_reference=reference is not None, extra_levels=extra_levels)
     ]
 
     return names if reference is not None else names[:-1]
+
+
+def self_reference_name(benchmark, output_path, variant=None, variant_name='',
+                        small_test=False, disambiguate=False,
+                        full_refinement=False, cadet_path=None,
+                        extra_levels=0):
+    """The simulation file a series makes its reference out of, by name.
+
+    The finest level of a series, which a run without a stored reference spends
+    on the reference instead of reporting. Named without running anything, so
+    that the series of one benchmark can be told which file to measure
+    themselves against before any of them has run, which is what keeps them
+    comparable to each other rather than each to itself.
+    """
+
+    levels = resolved_levels(benchmark, small_test, variant, full_refinement,
+                             has_reference=False, extra_levels=extra_levels)
+
+    return Path(simulation(benchmark, levels[-1], output_path, variant_name,
+                           disambiguate, save=False,
+                           cadet_path=cadet_path).filename).name
 
 
 def run_benchmarks(benchmarks, output_path, **kwargs):

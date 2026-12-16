@@ -7,12 +7,15 @@ from cadet import Cadet
 from src.benchmark import Benchmark
 from src.benchmark.discretization import combine, dyadic, override, values_at
 from src.benchmark.runner import (
+    compared_simulations,
     convergence_name,
     method_name,
     reference_solution,
     refinement_axes,
     resolved_levels,
+    self_reference_name,
     sensitivity_names,
+    spare_level,
     simulation,
 )
 
@@ -298,3 +301,38 @@ def test_the_differentiated_parameters_are_read_off_the_configuration():
         'param_000': {'SENS_NAME': 'COL_DISPERSION'},
         'param_001': {'sens_name': 'LIN_KA'},
     }}) == ['COL_DISPERSION', 'LIN_KA']
+
+
+def test_a_series_that_makes_the_reference_runs_one_level_further():
+    """So that the reference is beyond every level any series reports."""
+
+    assert spare_level(make()) == 1
+    assert len(resolved_levels(make())) == 4
+    assert len(resolved_levels(make(), extra_levels=1)) == 5
+
+
+def test_a_benchmark_that_already_affords_the_level_adds_none():
+
+    benchmark = make(reference=None, extra_level_without_reference=True)
+
+    assert spare_level(benchmark) == 0
+    assert len(resolved_levels(benchmark, has_reference=False)) == 5
+
+
+def test_a_series_names_the_level_it_makes_its_reference_out_of(
+        tmp_path, cadet_path):
+
+    benchmark = make(reference=None)
+
+    name = self_reference_name(benchmark, tmp_path, variant_name='eigenLU',
+                               cadet_path=cadet_path,
+                               extra_levels=spare_level(benchmark))
+    compared = compared_simulations(benchmark, tmp_path,
+                                    variant_name='eigenLU',
+                                    use_reference=False,
+                                    cadet_path=cadet_path,
+                                    extra_levels=spare_level(benchmark))
+
+    assert 'Z128' in name
+    assert name not in [os.path.basename(entry) for entry in compared]
+    assert len(compared) == benchmark.n_levels

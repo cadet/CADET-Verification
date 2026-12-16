@@ -160,3 +160,46 @@ def test_a_study_name_is_announced_once():
 
     with pytest.raises(KeyError, match='linear_solver_xx'):
         study.get('linear_solver_xx')
+
+
+def compared_study(**overrides):
+
+    arguments = dict(name='rates', select=lambda small_test=False: [],
+                     variants={'req': lambda tree: tree,
+                               'dyn': lambda tree: tree})
+    arguments.update(overrides)
+
+    return Study(**arguments)
+
+
+def test_a_study_can_name_the_series_that_makes_the_reference():
+
+    selected = compared_study(reference_series='dyn')
+
+    assert selected.producing_series(selected.series()) == 'dyn'
+    assert list(selected.series()) == ['dyn', 'req']
+
+
+def test_a_named_reference_series_comes_along_whatever_is_selected():
+    """A run that left it out would have nothing to compare the rest to."""
+
+    selected = compared_study(reference_series='dyn')
+
+    assert list(selected.series('req')) == ['dyn', 'req']
+    assert list(selected.series(['req'])) == ['dyn', 'req']
+
+
+def test_the_first_series_of_a_run_makes_it_where_none_is_named():
+    """Series that are one model discretized differently all converge to it."""
+
+    selected = compared_study()
+
+    assert selected.producing_series(selected.series()) == 'req'
+    assert selected.producing_series(selected.series('dyn')) == 'dyn'
+    assert list(selected.series('dyn')) == ['dyn']
+
+
+def test_the_series_that_makes_the_reference_has_to_be_one_of_them():
+
+    with pytest.raises(ValueError, match='not one of its'):
+        compared_study(reference_series='rapid')

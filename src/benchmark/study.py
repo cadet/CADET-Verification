@@ -14,7 +14,7 @@ lets a workflow enumerate its jobs before it has built anything.
 
 from dataclasses import dataclass, field
 import re
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 
 _NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
@@ -48,6 +48,17 @@ class Study:
         error. Such a study sets this to False, upon which every series takes
         its own finest level as its reference and so reports its own
         discretization error, at the cost of that level.
+    reference_series : str or None
+        The series that makes the reference, where one has to be made: a
+        benchmark that names none, or a study whose series the one it names
+        does not solve. That series runs one level beyond the ones it reports
+        and every series of the benchmark is measured against that level, so
+        that a figure has one reference rather than one per series, each
+        converging somewhere else. None takes the first series of the run,
+        which is what a study whose series are one model discretized
+        differently wants, since all of them converge to the same solution. A
+        study whose series are models of one another has to name the one its
+        figure is about, and that one then leads every run of it.
     description : str
         What the study measures, reported where it is listed.
     """
@@ -56,6 +67,7 @@ class Study:
     select: Callable[..., Sequence[str]]
     variants: Mapping[str, Any] = field(default_factory=dict)
     use_reference: bool = True
+    reference_series: Optional[str] = None
     description: str = ''
 
     def __post_init__(self):
@@ -84,6 +96,14 @@ class Study:
                     + " is not a function of the discretization"
                 )
 
+        if (self.reference_series is not None
+                and self.reference_series not in self.variants):
+            raise ValueError(
+                "Study " + self.name + " makes its reference with "
+                + repr(self.reference_series) + ", which is not one of its "
+                "series; available: " + ", ".join(self.variants)
+            )
+
     def benchmark_names(self, small_test=False):
         """The benchmarks this study measures, in reporting order.
 
@@ -92,6 +112,19 @@ class Study:
         """
 
         return list(self.select(small_test))
+
+    def producing_series(self, series):
+        """Which of @p series makes the reference, where one has to be made.
+
+        The series the study names, or the first of the run. A run of one
+        series makes its own reference, which is what it did before any of
+        this and still the only thing it can do.
+        """
+
+        if self.reference_series is not None:
+            return self.reference_series
+
+        return next((name for name in series if name), None)
 
     def variant_names(self):
         """Every compared series of this study."""
@@ -104,6 +137,10 @@ class Study:
         A study that compares nothing yields one nameless series, so that a
         run measuring one configuration and a run comparing several take the
         same path.
+
+        A named reference series comes first and comes along whatever the
+        selection says: it is what the others are measured against, so a run
+        that left it out would have nothing to compare them to.
         """
 
         if not self.variants:
@@ -114,7 +151,7 @@ class Study:
                     if isinstance(selection, str) else list(selection or []))
 
         if not selected:
-            return dict(self.variants)
+            selected = list(self.variants)
 
         unknown = [name for name in selected if name not in self.variants]
 
@@ -123,6 +160,11 @@ class Study:
                 "Unknown series " + ", ".join(unknown) + " of study "
                 + self.name + "; available: " + ", ".join(self.variants)
             )
+
+        if self.reference_series is not None:
+            selected = ([self.reference_series]
+                        + [name for name in selected
+                           if name != self.reference_series])
 
         return {name: self.variants[name] for name in selected}
 
