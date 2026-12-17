@@ -88,8 +88,28 @@ SERIES = dict(
 METHODS = ['DG', 'FV']
 
 
+# Two settings a sweep of binding rates cannot say anything with, left out
+# rather than published as figures that look like a result.
+#
+# The radial lumped rate model is injected at a constant inlet and recorded
+# over a window its breakthrough fills, so its outlet is the plateau for most
+# of the run. Scaling the rates together holds the equilibrium constant, the
+# plateau with it, and every series of that benchmark converges to the same
+# solution to machine precision by its fifth level, kinetic or not.
+#
+# The several particle type setting integrates at an absolute tolerance of
+# 1e-6, which is above what its dynamic series reach: their error settles at
+# the time integration error rather than at how far their rates are from
+# equilibrium, which is the one quantity the study is reporting. Tightening it
+# is a change to a published convergence benchmark and not this study's to
+# make.
+EXCLUDED = ['radLRM_dynLin_1comp_benchmark1',
+            'GRM_4parTypeLin_4comp_benchmark1',
+            'GRM_2parTypeLin_4comp_benchmark1']
+
+
 def benchmarks(small_test=False):
-    """The chromatography benchmarks, per method, axial then radial."""
+    """The chromatography benchmarks a rate sweep can be read on, per method."""
 
     names = []
 
@@ -98,7 +118,8 @@ def benchmarks(small_test=False):
                   + col1d_binding.registered_names(method, small_test=small_test)
                   + radcol1d_lin_1comp.registered_names(method))
 
-    return names
+    return [name for name in names
+            if not any(name.startswith(excluded) for excluded in EXCLUDED)]
 
 
 STUDY = register(Study(

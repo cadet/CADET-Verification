@@ -127,6 +127,8 @@ Mind what that mixes. A series measured against an exact solution of its own mod
 
 A study whose series are models of one another names the `reference_series` its figure is about. Its own curve is then its discretization error and every other curve is a distance to the model that series solves, which stops falling once the two solve the same problem — which is what tells you whether comparing their compute times means anything.
 
+A setting is dropped from a study when the study cannot be read on it, and why is worth writing down where it is dropped: `binding_kinetics.EXCLUDED` holds a benchmark whose outlet is a plateau every series resolves exactly, and one whose time integration tolerance is above the distances the study reports. A figure that cannot answer the question is worse than a missing one, because it looks like an answer.
+
 A study is never run by the CI. `benchmark.yml` is dispatch only and a study costs hours; registering one makes it dispatchable and nothing more.
 
 ## Running it locally

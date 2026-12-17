@@ -31,11 +31,9 @@ KD = 'model/unit_*/particle_type_*/adsorption/*_KD'
 AXIAL = ['LRM_dynLin_1comp_benchmark1', 'LRMP_dynLin_1comp_benchmark1',
          'GRM_dynLin_1comp_benchmark1', 'GRMsd_dynLin_1comp_benchmark1',
          'LRM_reqSMA_4comp_benchmark1', 'LRMP_reqSMA_4comp_benchmark1',
-         'GRM_reqSMA_4comp_benchmark1', 'GRM_4parTypeLin_4comp_benchmark1',
-         'LRM_langmuir_2comp_benchmark1']
+         'GRM_reqSMA_4comp_benchmark1', 'LRM_langmuir_2comp_benchmark1']
 
-RADIAL = ['radLRM_dynLin_1comp_benchmark1', 'radLRMP_dynLin_1comp_benchmark1',
-          'radGRM_dynLin_1comp_benchmark1']
+RADIAL = ['radLRMP_dynLin_1comp_benchmark1', 'radGRM_dynLin_1comp_benchmark1']
 
 DYNAMIC = ['dynBnd1e-2', 'dynBnd1e0', 'dynBnd1e2', 'dynBnd1e4']
 
@@ -75,18 +73,19 @@ def test_the_study_measures_both_methods_of_every_benchmark():
     assert study.get(STUDY).benchmark_names() == selection()
 
 
-def test_the_several_particle_type_setting_is_measured_too():
-    """Its many bound states are the point: it is where equilibrium can pay."""
+@pytest.mark.parametrize('excluded', ['parTypeLin', 'radLRM_'])
+def test_a_setting_a_rate_sweep_cannot_be_read_on_is_left_out(excluded):
+    """Both are registered benchmarks; neither reports its rates, see EXCLUDED."""
 
-    assert any('4parTypeLin' in entry
-               for entry in study.get(STUDY).benchmark_names())
-    assert any('2parTypeLin' in entry
-               for entry in study.get(STUDY).benchmark_names(small_test=True))
+    assert not any(excluded in entry
+                   for entry in study.get(STUDY).benchmark_names())
+    assert not any(excluded in entry
+                   for entry in study.get(STUDY).benchmark_names(small_test=True))
 
 
 def test_every_benchmark_of_the_study_is_registered():
 
-    assert len(registry.select(study.get(STUDY).benchmark_names())) == 24
+    assert len(registry.select(study.get(STUDY).benchmark_names())) == 20
 
 
 def test_the_series_are_rapid_equilibrium_and_a_sweep_of_rates():
