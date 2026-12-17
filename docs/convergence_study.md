@@ -119,6 +119,8 @@ Such a study also has to say what it is compared against. The default, `use_refe
 
 Where a reference has to be made — a benchmark that names none, or a study whose series the one it names does not solve — **one** series makes it and all of them are measured against it. That series runs one level beyond the ones it reports and takes that level as the reference, so it is finer than every level any series reports and the series of a benchmark stay comparable to each other rather than each to a reference of its own. `reference_series` names it and then leads every run of the study; left unset the first series of the run makes it, which is what a study whose series are one model discretized differently wants, since all of them converge to the same solution.
 
+A unit without a grid, such as a stirred tank, is refined in the tolerance of the time integration instead. Its simulation files are then named after the absolute tolerance, and its convergence json has the errors and the cost per tolerance, but neither degrees of freedom nor an order of convergence. `settings/reaction_equilibrium.py` is the example: it compares fast reactions in rapid equilibrium against kinetic ones of increasing rate. It also sets `skip_failed`, which leaves a level whose simulation fails out of the results and lists it as `skipped_simulations` in the `meta` group of the convergence json, instead of failing the run.
+
 A study is never run by the CI. `benchmark.yml` is dispatch only and a study costs hours; registering one makes it dispatchable and nothing more.
 
 ## Running it locally
