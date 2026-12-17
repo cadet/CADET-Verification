@@ -303,8 +303,6 @@ def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
 
     makes_it = stated is None and producing is not None and producing in series
 
-    tolerance = values_at(benchmark.baseline, TOLERANCE_PATH)
-
     def has_reference(variant_name):
         if not makes_it:
             return stated is not None
@@ -319,15 +317,24 @@ def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
                 if variant_name == producing
                 else 'finest level of series ' + producing + beyond)
 
-    def axes_of(variant_name, variant):
-        return runner.refinement_axes(benchmark, runner.resolved_levels(
+    levels = {
+        name: runner.resolved_levels(
             benchmark, small_test, variant,
-            has_reference=has_reference(variant_name),
+            has_reference=has_reference(name),
             extra_levels=(runner.spare_level(benchmark)
-                          if makes_it and variant_name == producing else 0)))
+                          if makes_it and name == producing else 0))
+        for name, variant in series.items()}
 
-    resolved = {name: axes_of(name, variant)
-                for name, variant in series.items()}
+    resolved = {name: runner.refinement_axes(benchmark, levels[name])
+                for name in series}
+
+    def tolerance(variant_name):
+        # One value, or one per level where the tolerance is what is refined
+        values = [value for level in levels[variant_name]
+                  for value in values_at(level, TOLERANCE_PATH)]
+        if len(set(values)) > 1:
+            return values
+        return values[0] if values else None
 
     metadata = {
         'benchmark': benchmark.name,
@@ -341,7 +348,7 @@ def write_metadata(benchmark, versions, json_paths, output_path, n_reruns,
                 'variant': variant_name,
                 'convergence_file': str(
                     Path(path).relative_to(output_path)),
-                'idas_abstol': tolerance[0] if tolerance else None,
+                'idas_abstol': tolerance(variant_name),
                 'reference': describe_reference(variant_name),
                 'ax_methods': resolved[variant_name]['ax'][0],
                 'ax_discs': resolved[variant_name]['ax'][1],

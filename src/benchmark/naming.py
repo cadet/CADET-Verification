@@ -166,7 +166,8 @@ def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
 
     Deterministic, so that a rerun finds the file a previous run wrote, and
     distinct per compared series, so that two series do not overwrite each
-    other.
+    other. A unit without a grid, such as a stirred tank, can only be refined in
+    time, so its name carries the absolute tolerance instead of a resolution.
 
     Parameters
     ----------
@@ -203,5 +204,11 @@ def simulation_name(benchmark_name, discretization, variant='', unit_id='001',
 
     if axial is not None and axial[1] is None:
         axial = None
+
+    if axial is None and axes['par'] is None and axes['rad'] is None:
+        tolerance = _get(_get(_get(discretization, 'solver'),
+                              'time_integrator'), 'ABSTOL')
+        if tolerance is not None:
+            prefix = prefix + '_abstol%g' % tolerance
 
     return name_from_axes(prefix, axial, axes['par'], axes['rad'], suffix)

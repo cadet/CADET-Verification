@@ -17,10 +17,11 @@ from pathlib import Path
 
 from cadet import Cadet
 from joblib import Parallel, delayed
+import pandas as pd
 
 import src.bench_func as bench_func
 import src.utility.convergence as convergence
-from src.benchmark.discretization import resolve
+from src.benchmark.discretization import resolve, values_at
 from src.benchmark.model import build
 from src.benchmark.naming import (
     discretization_axes,
@@ -28,6 +29,8 @@ from src.benchmark.naming import (
     unit_discretization,
 )
 
+
+ABSTOL = 'solver/time_integrator/ABSTOL'
 
 DATA_PATH = str(Path(__file__).resolve().parent.parent.parent / 'data')
 
@@ -121,12 +124,50 @@ def refinement_axes(benchmark, discretizations):
     return {'ax': axis('ax'), 'par': axis('par'), 'rad': axis('rad')}
 
 
+def has_grid(axes):
+    """Whether the refined unit has a grid, given its :func:`refinement_axes`.
+
+    A stirred tank has none, so that the time integration tolerance is all there
+    is to refine.
+    """
+
+    return any(cells is not None and cells[0] is not None
+               for _, cells in axes.values())
+
+
+def tolerance_table(discretizations, names, reference, unit, which):
+    """The errors and the cost of a unit that is refined in time only.
+
+    Takes the columns of the convergence table that do not depend on a grid, so
+    without degrees of freedom and without an order of convergence.
+    """
+
+    errors = convergence.calculate_all_abs_errors(
+        names, reference, unit=unit, which=which).astype(float)
+
+    return pd.DataFrame({
+        'ABSTOL': [values_at(resolved, ABSTOL)[0]
+                   for resolved in discretizations],
+        'Max. error': [convergence.calculate_Linf_error(e) for e in errors],
+        '$L^1$ error': [convergence.calculate_L1_error(e) for e in errors],
+        '$L^2$ error': [convergence.calculate_L2_error(e) for e in errors],
+        'Min. value': convergence.calculate_all_min_vals(
+            names, unit=unit, which=which),
+        'Sim. time': convergence.get_compute_times(names),
+        'idas n_timesteps': convergence.get_all_idas_timesteps(names),
+    })
+
+
 def method_name(benchmark, discretization):
     """The key a series is written under in the convergence json.
 
     Read off what was simulated: the operator variant and the grid faces that
-    decide the key are settled by the model, not by the refinement.
+    decide the key are settled by the model, not by the refinement. A unit
+    without a grid has no method.
     """
+
+    if not has_grid(refinement_axes(benchmark, [discretization])):
+        return 'CSTR'
 
     bulk, particle = unit_discretization(discretization, benchmark.unit_id)
     name = convergence.generate_bulkDisc_name(bulk)
@@ -169,6 +210,21 @@ def reference_solution(benchmark, data_path=None, use_reference=True):
         return benchmark.reference(data_path)
 
     return convergence.get_solution(str(Path(data_path) / benchmark.reference))
+
+
+def run_or_remove(model, cadet_path):
+    """Runs a simulation and removes its file if it fails.
+
+    A missing file is what tells a later analysis of the same directory that
+    the level failed.
+    """
+
+    try:
+        bench_func.run_simulation_in_verification(model, cadet_path)
+    except Exception as error:
+        print("::warning::skipping " + Path(model[0].filename).name + ": "
+              + str(error))
+        Path(model[0].filename).unlink(missing_ok=True)
 
 
 def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
@@ -249,9 +305,26 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
     names = [model.filename for model in models]
 
     if rerun_sims:
+        run = (run_or_remove if benchmark.skip_failed
+               else bench_func.run_simulation_in_verification)
         Parallel(n_jobs=n_jobs, verbose=0)(
-            delayed(bench_func.run_simulation_in_verification)(model, cadet_path)
-            for model in zip(models))
+            delayed(run)(model, cadet_path) for model in zip(models))
+
+    skipped = []
+
+    if benchmark.skip_failed:
+        finished = [Path(name).exists() for name in names]
+
+        if not any(finished) or (reference is None and not finished[-1]):
+            raise RuntimeError(
+                "Benchmark " + benchmark.name + " has no finished simulation "
+                "to report or to take as the reference")
+
+        skipped = [Path(name).name
+                   for name, done in zip(names, finished) if not done]
+        discretizations, models, names = (
+            [entry for entry, done in zip(entries, finished) if done]
+            for entries in (discretizations, models, names))
 
     commit_hash = convergence.get_simulation(names[0]).commit_hash
 
@@ -266,34 +339,46 @@ def run_benchmark(benchmark, output_path, cadet_path=None, variant=None,
 
     kwargs.setdefault('refinement_ID', benchmark.unit_id)
 
-    table = convergence.recalculate_results(
-        file_path=str(output_path) + '/',
-        model=benchmark.setting,
-        ax_method=axes['ax'][0], ax_cells=axes['ax'][1],
-        par_method=axes['par'][0], par_cells=axes['par'][1],
-        rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
-        exact_name=reference,
-        unit=solution_unit,
-        which=benchmark.which,
-        incl_min_val=True,
-        transport_model=benchmark.transport_model,
-        ncomp=benchmark.n_comp,
-        nbound=benchmark.bound_states,
-        save_path_=None,
-        simulation_names=names,
-        save_names=None,
-        export_results=False,
-        **kwargs
-    )
+    if has_grid(axes):
+        table = convergence.recalculate_results(
+            file_path=str(output_path) + '/',
+            model=benchmark.setting,
+            ax_method=axes['ax'][0], ax_cells=axes['ax'][1],
+            par_method=axes['par'][0], par_cells=axes['par'][1],
+            rad_method=axes['rad'][0], rad_cells=axes['rad'][1],
+            exact_name=reference,
+            unit=solution_unit,
+            which=benchmark.which,
+            incl_min_val=True,
+            transport_model=benchmark.transport_model,
+            ncomp=benchmark.n_comp,
+            nbound=benchmark.bound_states,
+            save_path_=None,
+            simulation_names=names,
+            save_names=None,
+            export_results=False,
+            **kwargs
+        )
+    else:
+        table = tolerance_table(
+            discretizations, names,
+            str(output_path / reference) if isinstance(reference, str)
+            else reference,
+            solution_unit, benchmark.which)
 
     group = method_name(benchmark, models[0].root['input'])
     result_name = convergence_name(benchmark, variant_name)
     result_path = output_path / (result_name + '.json')
 
-    bench_func.write_meta_json(str(result_path), {
+    meta = {
         'name': result_name,
         'cadet_commit_last_run': commit_hash,
-    })
+    }
+
+    if skipped:
+        meta['skipped_simulations'] = skipped
+
+    bench_func.write_meta_json(str(result_path), meta)
 
     if benchmark.which == 'bulk':
         prefix = ('bulk' if kwargs.get('time_point') is not None

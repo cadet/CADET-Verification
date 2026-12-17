@@ -145,6 +145,19 @@ def test_a_discretization_without_axes_keeps_the_plain_name():
         == 'configuration_MCT1ch.h5'
 
 
+def test_a_unit_without_a_grid_is_named_after_its_tolerance():
+
+    tank = {'model': {'unit_000': {}},
+            'solver': {'time_integrator': {'ABSTOL': 1e-4 / 10}}}
+
+    assert simulation_name('CSTR', tank, variant='req', unit_id='000') \
+        == 'CSTR_req_abstol1e-05.h5'
+
+    column = dict(discretization(3, 8), solver=tank['solver'])
+
+    assert simulation_name('Col1D', column) == 'Col1D_DG_P3Z8.h5'
+
+
 def test_a_radial_axis_without_an_axial_one_is_rejected():
 
     with pytest.raises(ValueError, match='needs an axial axis'):

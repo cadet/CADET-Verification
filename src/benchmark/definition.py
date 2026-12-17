@@ -135,6 +135,10 @@ class Benchmark:
         units its radial resolution brings along, so the two part ways there.
     include_sens : bool
         Whether the sensitivities of the configuration are run and compared.
+    skip_failed : bool
+        Leave a level whose simulation fails out of the results instead of
+        failing the run. For a study that goes to the limits of the time
+        integration; a verification has to fail, which is the default.
     """
 
     name: str
@@ -156,6 +160,7 @@ class Benchmark:
     unit_id: str = '001'
     solution_unit_id: Optional[str] = None
     include_sens: bool = False
+    skip_failed: bool = False
 
     def __post_init__(self):
 
