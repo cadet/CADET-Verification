@@ -19,8 +19,10 @@ from src.benchmark.settings import transport_convdisp
 
 from src.benchmark.settings import binding_kinetics
 from src.benchmark.settings import linear_solver
+from src.benchmark.settings import rapid_equilibrium
 
 __all__ = ['binding_kinetics', 'col1d_binding', 'col1d_lin_1comp',
            'col1d_sensitivities', 'col1d_transport_geometries',
            'column_systems', 'geometry_performance', 'grm2d_lin_1comp',
-           'linear_solver', 'radcol1d_lin_1comp', 'transport_convdisp']
+           'linear_solver', 'radcol1d_lin_1comp', 'rapid_equilibrium',
+           'transport_convdisp']
