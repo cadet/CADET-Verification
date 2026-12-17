@@ -68,7 +68,7 @@ RATES = [ADSORPTION + '*_KA', ADSORPTION + '*_KD']
 # slowest binding here is two decades under the residence time and the fastest
 # four decades over it. A run that has found where a setting's curves meet
 # narrows this; a sweep that starts out narrow finds nothing to narrow.
-FACTORS = {'1e-2': 1e-2, '1e0': 1e0, '1e2': 1e2, '1e4': 1e4}
+FACTORS = {'1e2': 1e2, '1e4': 1e4, '1e6': 1e6, '1e8': 1e8, '1e10': 1e10}
 
 
 def dynamic(factor):
