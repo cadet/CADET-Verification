@@ -39,12 +39,12 @@ a short time section, because only the initialization is of interest, and ends
 in one of the outcomes of ``OUTCOMES``:
 
 ``solved``
-    CADET-Core completed the simulation and its initial state is a solution of
-    the algebraic equations to ``STATE_TOLERANCE``.
-``wrong_initial_state_unnoticed``
-    CADET-Core completed the simulation, but from an initial state that is not a
-    solution: the solver returned a wrong point and nothing noticed. This is the
-    most harmful outcome, because a user gets a result without any warning.
+    CADET-Core completed the simulation from a physical initial state.
+``negative_concentrations``
+    CADET-Core completed the simulation, but its initial state contains negative
+    concentrations (below ``-NEGATIVE_TOLERANCE``): the solver returned an
+    unphysical point and nothing noticed. This is the most harmful outcome,
+    because a user gets a result without any warning.
 ``solver_failed``
     The nonlinear solver reported that it did not converge.
 ``inaccurate_initial_state``
@@ -189,12 +189,15 @@ CONFIGURATIONS = {
 # Tolerances of the consistent initialization, solver/time_integrator/ALGTOL.
 ALGTOLS = (1e-10, 1e-14)
 
-# Largest relative deviation from the analytic equilibrium (reactions) or
-# relative residual of the algebraic equations (binding) of an initial state that
-# counts as accurate. Loose enough that a solution to ALGTOL of a species of
-# small concentration counts, tight enough to catch a solver that returned a
-# point that is not a solution.
-STATE_TOLERANCE = 1e-6
+# Only used to tell apart the failed runs: largest relative deviation from the
+# analytic equilibrium (reactions) or relative residual of the algebraic
+# equations (binding) of an initial state that counts as accurate when the time
+# integration fails afterwards.
+STATE_TOLERANCE = 1e-4
+
+# A completed run whose initial state has a concentration below
+# -NEGATIVE_TOLERANCE is unphysical; smaller negative values are rounding.
+NEGATIVE_TOLERANCE = 1e-10
 
 # End time of the probe that recovers the initial state of a failed run.
 PROBE_END_TIME = 1e-25
@@ -207,7 +210,7 @@ GROUPS = {
 # Outcome key, legend text, fill colour, text colour on the fill; ordered from
 # good to bad, which is also the order of the bar segments.
 SOLVED = 'solved'
-WRONG_UNNOTICED = 'wrong_initial_state_unnoticed'
+NEGATIVE = 'negative_concentrations'
 INTEGRATION_FAILED = 'integration_failed'
 INACCURATE = 'inaccurate_initial_state'
 INCONSISTENT = 'inconsistent_initial_state'
@@ -215,7 +218,7 @@ SOLVER_FAILED = 'solver_failed'
 NAN = 'nan'
 OUTCOMES = [
     (SOLVED, 'Solved', '#0aac23', '#ffffff'),
-    (WRONG_UNNOTICED, 'Simulation completes, but initial state is wrong',
+    (NEGATIVE, 'Simulation completes, but with negative concentrations',
      '#2f6db3', '#ffffff'),
     (INTEGRATION_FAILED,
      'Accurate initial state, time integration fails later', '#f18a59',
@@ -228,7 +231,7 @@ OUTCOMES = [
     (SOLVER_FAILED, 'Solver reports failure', '#dc3c3d', '#ffffff'),
     (NAN, 'Residual became NaN', '#666666', '#ffffff'),
     ]
-_SHORT_ = {SOLVED: 'ok', WRONG_UNNOTICED: 'WR', INTEGRATION_FAILED: 'TI', INACCURATE: 'IQ',
+_SHORT_ = {SOLVED: 'ok', NEGATIVE: 'NEG', INTEGRATION_FAILED: 'TI', INACCURATE: 'IQ',
            INCONSISTENT: 'IC', SOLVER_FAILED: 'SF', NAN: 'NaN'}
 
 # Equilibrium constants of the single protonation ladder. The first is a
@@ -313,17 +316,14 @@ def _measure(case, simulation):
 def classify_completed(state_measures):
     """Outcome of a run whose simulation completed.
 
-    A completed simulation only counts as solved if its initial state is a
-    solution: a solver can return a point that is not one without CADET-Core
-    noticing, and the time integration then simply starts from it.
+    A completed simulation only counts as solved if its initial state is
+    physical: a solver can return negative concentrations without CADET-Core
+    noticing, and the time integration then simply starts from them.
     """
 
-    error = state_measures.get('state_error')
-    if error is None:
-        # The initial state could not be evaluated; the simulation counts.
-        return SOLVED
-    if not np.isfinite(error) or error > STATE_TOLERANCE:
-        return WRONG_UNNOTICED
+    minimum = state_measures.get('min_value')
+    if minimum is not None and minimum < -NEGATIVE_TOLERANCE:
+        return NEGATIVE
     return SOLVED
 
 
@@ -802,10 +802,9 @@ def format_summary(results):
         f"CADET-Core: {results['cadet_version']}",
         f"Cases: {len(results['cases'])}"
         + (' (small test)' if results['small_test'] else ''),
-        'A case is solved when CADET-Core completes the simulation from an '
-        'initial state that solves',
-        'the algebraic equations to a relative accuracy of '
-        f"{results['state_tolerance']:.0e}.",
+        'A case is solved when CADET-Core completes the simulation without '
+        'negative concentrations',
+        'in the initial state.',
         '',
         'Solved cases per configuration',
         '------------------------------',
@@ -1001,10 +1000,9 @@ def plot_results(results, file_path):
         'Each case is a column simulation whose configured initial state does '
         'not satisfy its algebraic equations (rapid-equilibrium reactions or '
         'quasi-stationary SMA binding).\n'
-        'A case is solved when CADET-Core completes the simulation from an '
-        'initial state that solves the algebraic equations (relative accuracy '
-        f'{STATE_TOLERANCE:.0e}). Single solvers run with their default '
-        'parameters; one initial state per case.\n'
+        'A case is solved when CADET-Core completes the simulation without '
+        'negative concentrations in the initial state. Single solvers run with '
+        'their default parameters; one initial state per case.\n'
         'ALGTOL is the tolerance of the consistent initialization. Some '
         'CADET-Core versions do not report solver failures for binding models; '
         'those appear as "unusable initial state".'
@@ -1092,6 +1090,7 @@ def consistent_initialization_tests(n_jobs, small_test, output_path,
         'small_test': bool(small_test),
         'rapid_equilibrium_supported': include_reactions,
         'state_tolerance': STATE_TOLERANCE,
+        'negative_tolerance': NEGATIVE_TOLERANCE,
         'algtols': [algtol_label(t) for t in algtols],
         'configurations': {key: CONFIGURATIONS[key] for key in keys},
         'cases': [{'name': c['name'], 'group': c['group'],

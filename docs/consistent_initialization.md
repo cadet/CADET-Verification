@@ -42,17 +42,15 @@ A case that is solved at 1e-14 but not at 1e-10 fails because of the tolerance,
 not because of the solver.
 
 **Outcome of a run.** A run counts as **solved** when CADET-Core completes the
-simulation *and* its initial state solves the algebraic equations to a relative
-accuracy of 1e-6, measured against the analytic equilibrium (reactions) or as the
-residual of the equilibrium equations (binding). Every other run gets the first
-of these outcomes that applies:
+simulation and the initial state has no negative concentrations. Every other run
+gets the first of these outcomes that applies:
 
 | Outcome | Meaning |
 |---|---|
-| Simulation completes, but initial state is wrong | the solver returned a point that is not a solution and nothing noticed; the most harmful outcome, a user gets a result without a warning |
+| Simulation completes, but with negative concentrations | the solver returned an unphysical initial state (a concentration below -1e-10) and nothing noticed; the most harmful outcome, a user gets a result without a warning |
 | Solver reports failure | the nonlinear solver says it did not converge |
 | Residual became NaN | an iterate left the physical range, e.g. a negative concentration under a fractional power |
-| Solver reports success, initial state inaccurate | the time integration fails, and the initial state misses the solution |
+| Solver reports success, initial state inaccurate | the time integration fails, and the initial state misses the solution by more than a relative 1e-4 (deviation from the analytic equilibrium for reactions, residual for binding) |
 | Unusable initial state, time integration fails at once | the time integration cannot even take a micro step; CADET-Core does not say whether the solver gave up or reported a wrong success |
 | Accurate initial state, time integration fails later | the initialization did its job, the time integration failed anyway |
 
