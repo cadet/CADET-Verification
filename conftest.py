@@ -22,6 +22,10 @@ def pytest_addoption(parser):
     parser.addoption("--run-crystallization-tests", type=str2bool, default=True)
     parser.addoption("--run-mct-tests", type=str2bool, default=True)
     parser.addoption("--run-2dmodels-tests", type=str2bool, default=True)
+    parser.addoption("--run-consistent-init-tests", type=str2bool, default=True)
+    # results.json of a previous consistent initialization run to compare
+    # against, see docs/consistent_initialization.md; empty compares nothing.
+    parser.addoption("--consistent-init-baseline", type=str, default="")
 
     parser.addoption("--study", type=str, default="linear_solver_dg")
     parser.addoption("--benchmarks", type=str, default="all")
