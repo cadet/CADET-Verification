@@ -328,13 +328,13 @@ def get_model(network, consistency_solver=None, t_end=1.0, nelem=1, polydeg=1,
     model.input.model.nunits = 2
 
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_1D'
-    column.geometry = 'AXIAL_FLOW_CYLINDER'
+    column.UNIT_TYPE = 'COLUMN'
+    column.geometry = 'CYLINDER'
     cross_section_area = np.pi * 0.0035 ** 2
     column.cross_section_area = cross_section_area
     column.inlet_cross_section_area = cross_section_area
     column.bed_length = 0.014
-    column.forward_flow = 1
+    column.flow_direction = 1
     # No particles, so the bulk fills the column and both porosities are one.
     column.col_porosity = 1.0
     column.total_porosity = 1.0

@@ -135,13 +135,13 @@ def get_model(init_salt=50.0, init_protein=(1.0, 1.0, 1.0), nu=None,
     model.input.model.nunits = 2
 
     column = Dict()
-    column.UNIT_TYPE = 'COLUMN_MODEL_1D'
-    column.geometry = 'AXIAL_FLOW_CYLINDER'
+    column.UNIT_TYPE = 'COLUMN'
+    column.geometry = 'CYLINDER'
     cross_section_area = np.pi * 0.0035 ** 2
     column.cross_section_area = cross_section_area
     column.inlet_cross_section_area = cross_section_area
     column.bed_length = 0.014
-    column.forward_flow = 1
+    column.flow_direction = 1
     column.col_porosity = 0.37
     column.total_porosity = 0.8425
     column.npartype = 1
