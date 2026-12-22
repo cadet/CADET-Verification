@@ -52,6 +52,18 @@ The idea is to compare the test data with the previous run.
 `src/utility/compareConvergenceData.py` implements a script that compares convergence data and flags errors, mismatches beyond a specified tolerance, and more, and creates a comparison log file.
 The [CD test comparison skill](.claude/skills/cadet-verification-compare-cd-test-results/SKILL.md) can be used to assess this log file with AI support to help judge whether or not there is a regression of the simulator.
 
+## Consistent initialization benchmark
+
+`src/consistent_initialization.py` measures which nonlinear solver configuration of the consistent initialization solves a set of hard binding and reaction equilibria, at two tolerances, and writes an overview figure to `output/test_cadet-core/consistent_init/compare-nonlinear-solvers.png`.
+Run it whenever the consistent initialization of CADET-Core changes and compare against the previous run:
+
+```
+python -m src.consistent_initialization --cadet-path <CADET-Core install> --baseline <previous results.json>
+```
+
+It is also part of `scripts/verify_cadet-core.py` (`--run-consistent-init-tests`, `--consistent-init-baseline`).
+What it measures, how to read the output and how to compare two runs is described in docs/consistent_initialization.md.
+
 ## Performance benchmarks
 
 A performance benchmark measures the error of a benchmark over its compute time, degrees of freedom and time steps, and plots the result.
